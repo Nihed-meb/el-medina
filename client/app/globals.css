@@ -1586,3 +1586,89 @@ a.us-msg-mini:hover b, a.us-notif-mini:hover b { text-decoration: underline; }
 .us-profile .av img { width: 100%; height: 100%; object-fit: cover; }
 .us-g-ok { display: inline-block; background: #e8f6ee; color: #15803d; font-weight: 700; font-size: 12px; border-radius: 999px; padding: 2px 10px; margin-right: 6px; }
 .au-google:disabled { opacity: .7; cursor: progress; }
+
+/* =====================================================================
+   Carrousels mobiles, services de l'accueil, footer & recherche (téléphone)
+   ===================================================================== */
+.slider { position: relative; min-width: 0; }
+.slider-dots { display: none; }
+
+/* services sur l'accueil (grille sur ordinateur) */
+.hs-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+.hs-card { display: flex; flex-direction: column; gap: 10px; background: #fff; border: 1px solid #e6eaf2; border-radius: 18px; padding: 20px; color: var(--navy); transition: transform .15s, border-color .15s, box-shadow .15s; }
+.hs-card:hover { transform: translateY(-3px); border-color: var(--navy); box-shadow: 0 10px 24px rgba(11,31,77,.08); }
+.hs-card .ic { width: 52px; height: 52px; border-radius: 16px; background: #eaf0fb; color: #1d4ed8; display: grid; place-items: center; }
+.hs-card b { font-size: 16px; line-height: 1.3; }
+.hs-card .go { margin-top: auto; display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; font-weight: 700; color: #1d4ed8; }
+.hs-card.add { border-style: dashed; border-width: 2px; background: #fffdf3; }
+.hs-card.add .ic { background: var(--yellow-100); color: #9a6b00; }
+.agencies-wrap { padding: 0 40px; }
+
+@media (max-width: 780px) {
+  .container { padding-inline: 16px; }
+  /* --- carrousel : grille → défilement horizontal aimanté --- */
+  .slider-track {
+    display: flex !important; grid-template-columns: none !important;
+    overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scroll-behavior: smooth;
+    gap: 14px; margin-inline: -16px; padding: 4px 16px 14px; scroll-padding-inline: 16px;
+    scrollbar-width: none; -webkit-overflow-scrolling: touch;
+  }
+  .slider-track::-webkit-scrollbar { display: none; }
+  .slider-track > * { flex: 0 0 78%; max-width: 320px; min-width: 0; scroll-snap-align: start; }
+  .slider-track.slide-half > * { flex-basis: 46%; max-width: 220px; }
+  .slider-track.slide-tile > * { flex-basis: 25%; max-width: 110px; }
+  .slider-dots { display: flex; justify-content: center; gap: 6px; margin-top: 2px; }
+  .slider-dots button { width: 8px; height: 8px; border-radius: 999px; border: 0; padding: 0; background: #cdd4e3; cursor: pointer; transition: width .2s, background .2s; }
+  .slider-dots button.on { width: 22px; background: var(--navy); }
+
+  /* catégories : bande glissante dans la carte */
+  .cat-strip.slider-track { margin: 28px 0 0; padding: 16px 12px; scroll-padding-inline: 12px; gap: 6px; }
+  .cat-strip.slider-track a { font-size: 13px; gap: 8px; padding: 6px 2px; }
+  .cat-strip.slider-track .cat-ic { width: 52px; height: 52px; }
+
+  /* carte « Vous êtes prestataire ? » dans le carrousel */
+  .slider-track > .cta-card { padding: 22px 16px; }
+  .chips.chips-scroll { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; margin-inline: -16px; padding: 2px 16px 8px; scrollbar-width: none; }
+  .chips.chips-scroll::-webkit-scrollbar { display: none; }
+  .chips.chips-scroll .chip { flex-shrink: 0; }
+  .agencies-wrap { padding: 0 16px; }
+
+  /* --- recherche : plus d'air --- */
+  .hero-search-wrap { margin-top: 30px; }
+  .search-bar.modern { gap: 12px; padding: 16px; }
+  .search-bar.modern .field, .search-bar.modern .sel { margin: 0; }
+  .search-bar.modern .btn { margin-top: 4px; }
+  .sv-dir-head--page { margin-top: -24px; }
+  .section-head { flex-wrap: wrap; gap: 12px; }
+
+  /* --- footer compact --- */
+  .footer { padding: 40px 0 24px; margin-top: 30px; }
+  .footer .top { grid-template-columns: 1fr 1fr !important; gap: 28px 18px; }
+  .footer .top > div:first-child { grid-column: 1 / -1; text-align: center; }
+  .footer .brand { margin: 0 auto; }
+  .footer .desc { margin: 14px auto 16px; font-size: 14px; }
+  .footer .newsletter { margin: 0 auto; max-width: 100%; }
+  .footer .newsletter input { height: 48px; padding: 0 16px; font-size: 14px; }
+  .footer .newsletter button { padding: 0 16px; font-size: 14px; }
+  .footer h4 { font-size: 15px; margin-bottom: 10px; }
+  .footer ul { gap: 9px; font-size: 14px; }
+  .footer .top > div:last-child { grid-column: 1 / -1; }
+  .footer .top > div:last-child ul { grid-template-columns: 1fr 1fr; column-gap: 18px; }
+  .footer .bottom { flex-direction: column-reverse; justify-content: center; text-align: center; margin-top: 28px; padding-top: 20px; gap: 14px; font-size: 13px; }
+}
+@media (max-width: 380px) {
+  .slider-track > * { flex-basis: 84%; }
+}
+@media (max-width: 340px) {
+  .footer .top > div:last-child ul { grid-template-columns: 1fr; }
+}
+
+/* barre de tri des annonces (téléphone) */
+.tb-count { white-space: nowrap; }
+@media (max-width: 560px) {
+  .toolbar { gap: 10px; padding: 10px 12px; }
+  .toolbar .tb-sort { display: none; }
+  .toolbar .right { gap: 8px; min-width: 0; }
+  .toolbar .select { height: 40px; min-width: 0; max-width: 170px; font-size: 14px; }
+  .toolbar .view-toggle { flex-shrink: 0; }
+}

@@ -28,9 +28,9 @@ export default function ContactPage() {
             <h2>Informations de contact</h2>
             <p>Choisissez le canal qui vous convient : nous répondons à chaque demande.</p>
             <ul>
-              <li><span className="ic"><Phone size={18} /></span><div><small>Téléphone</small><a href={`tel:${SITE.phone}`}>{SITE.phone}</a></div></li>
-              <li><span className="ic"><Mail size={18} /></span><div><small>E-mail</small><a href={`mailto:${SITE.email}`}>{SITE.email}</a></div></li>
-              <li><span className="ic"><Clock size={18} /></span><div><small>Horaires</small><span>{SITE.hours}</span></div></li>
+              {SITE.phone && <li><span className="ic"><Phone size={18} /></span><div><small>Téléphone</small><a href={`tel:${SITE.phone}`}>{SITE.phone}</a></div></li>}
+              {SITE.email && <li><span className="ic"><Mail size={18} /></span><div><small>E-mail</small><a href={`mailto:${SITE.email}`}>{SITE.email}</a></div></li>}
+              {SITE.hours && <li><span className="ic"><Clock size={18} /></span><div><small>Horaires</small><span>{SITE.hours}</span></div></li>}
               <li><span className="ic"><MapPin size={18} /></span><div><small>Zone</small><span>Partout en Algérie · 58 wilayas</span></div></li>
             </ul>
             <div className="ct-support">

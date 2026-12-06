@@ -1,16 +1,19 @@
 import Link from 'next/link';
-import { Rocket, ArrowRight, Clock, Search, MapPin, ShieldCheck, LayoutGrid } from 'lucide-react';
+import { Rocket, ArrowRight, Clock, Search, MapPin, ShieldCheck, LayoutGrid, Plus } from 'lucide-react';
 import { apiGet } from '@/lib/api';
 import { CATEGORIES } from '@/lib/constants';
 import HeroSearch from '@/components/HeroSearch';
 import AnnonceCard from '@/components/AnnonceCard';
 import AgenciesSection from '@/components/AgenciesSection';
 import { CatIcon } from '@/components/Icons';
+import Slider from '@/components/Slider';
 
 export default async function HomePage() {
-  const [wilayas, recent] = await Promise.all([
+  const [wilayas, recent, types] = await Promise.all([
     apiGet('/api/wilayas', { fallback: [] }),
+    
     apiGet('/api/annonces?limit=10&sort=recent', { fallback: { items: [], total: 0 } }),
+    apiGet('/api/service-types', { fallback: [] }),
   ]);
 
   return (
@@ -36,7 +39,7 @@ export default async function HomePage() {
       </section>
 
       <div className="container">
-        <div className="card cat-strip">
+        <Slider className="card cat-strip" variant="tile" label="Catégories">
           {CATEGORIES.map((c) => (
             <Link key={c.slug} href={c.slug === 'services' ? '/services' : `/annonces?category=${c.slug}`}>
               <span className={`cat-ic ${c.warm ? 'warm' : ''}`}><CatIcon name={c.icon} /></span>
@@ -47,7 +50,7 @@ export default async function HomePage() {
             <span className="cat-ic"><LayoutGrid size={22} strokeWidth={2.4} /></span>
             Voir plus
           </Link>
-        </div>
+        </Slider>
       </div>
 
       <section className="section">
@@ -57,11 +60,11 @@ export default async function HomePage() {
             <Link href="/annonces" className="btn btn-outline btn-sm">Voir toutes les annonces <ArrowRight size={15} /></Link>
           </div>
           {recent.items.length ? (
-            <div className="grid-5">
+            <Slider className="grid-5" label="Annonces récentes">
               {recent.items.map((a) => <AnnonceCard key={a.id} a={a} />)}
-            </div>
+            </Slider>
           ) : (
-            <div className="card empty">Impossible de charger les annonces. Vérifiez que l’API (port 4000) est démarrée.</div>
+            <div className="card empty">Aucune annonce pour le moment. <Link href="/publier" className="link-blue">Publiez la première !</Link></div>
           )}
 
           <div className="card stats-bar" style={{ marginTop: 24, justifyContent: 'space-around' }}>
@@ -72,6 +75,31 @@ export default async function HomePage() {
           </div>
         </div>
       </section>
+
+      {types.length > 0 && (
+        <section className="section home-services">
+          <div className="container">
+            <div className="section-head">
+              <h2 className="section-title">Services & professionnels</h2>
+              <Link href="/services" className="btn btn-outline btn-sm">Voir l’annuaire <ArrowRight size={15} /></Link>
+            </div>
+            <Slider className="hs-grid" variant="half" label="Services">
+              {types.map((t) => (
+                <Link key={t.slug} href={`/services?type=${t.slug}`} className="hs-card">
+                  <span className="ic"><CatIcon name={t.icon} size={26} /></span>
+                  <b>{t.name}</b>
+                  <span className="go">Trouver un pro <ArrowRight size={14} /></span>
+                </Link>
+              ))}
+              <Link href="/services?proposer=1" className="hs-card add">
+                <span className="ic"><Plus size={26} /></span>
+                <b>Proposer un service</b>
+                <span className="go">Gratuit <ArrowRight size={14} /></span>
+              </Link>
+            </Slider>
+          </div>
+        </section>
+      )}
 
       <AgenciesSection />
     </>

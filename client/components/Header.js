@@ -55,7 +55,7 @@ export default function Header() {
             <span className="item hide-sm"><Check size={14} aria-hidden="true" /> {t('free')}</span>
           </div>
           <div className="right">
-            <a className="item hide-sm" href={`tel:${SITE.phone}`}><Phone size={14} aria-hidden="true" /> {SITE.phone}</a>
+            {SITE.phone && <a className="item hide-sm" href={`tel:${SITE.phone}`}><Phone size={14} aria-hidden="true" /> {SITE.phone}</a>}
             <div className="langs" role="group" aria-label="Langue">
               <button className={lang === 'fr' ? 'active' : ''} aria-pressed={lang === 'fr'} onClick={() => setLang('fr')} lang="fr">FR</button>
               <button className={lang === 'ar' ? 'active' : ''} aria-pressed={lang === 'ar'} onClick={() => setLang('ar')} lang="ar">العربية</button>

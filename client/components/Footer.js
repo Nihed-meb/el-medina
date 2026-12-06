@@ -67,7 +67,7 @@ export default function Footer() {
               <li><Link href="/aide">{t('faq')}</Link></li>
               <li><Link href="/contact">{t('contact')}</Link></li>
               <li><Link href="/confidentialite">{t('privacy')}</Link></li>
-              <li><a href={`tel:${SITE.phone}`}>{SITE.phone}</a></li>
+              {SITE.phone && <li><a href={`tel:${SITE.phone}`}>{SITE.phone}</a></li>}
             </ul>
           </div>
         </div>

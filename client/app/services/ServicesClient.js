@@ -7,6 +7,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Search, MapPin, ChevronDown, Plus, Eye, LayoutGrid, ShieldCheck, Mail, Video, MessageSquare } from 'lucide-react';
 import { CatIcon } from '@/components/Icons';
 import ContactModal from '@/components/ContactModal';
+import Slider from '@/components/Slider';
 import { useApp } from '@/components/AppProvider';
 import { apiGet, apiSend } from '@/lib/api';
 
@@ -45,7 +46,7 @@ export default function ServicesClient({ wilayas, types }) {
       </section>
 
       <div className="container" style={{ paddingTop: 24 }}>
-        <div className="chips">
+        <div className="chips chips-scroll">
           <button className={`chip ${!type ? 'on' : ''}`} onClick={() => update({ type: '' })}><span className="ic"><LayoutGrid size={16} /></span> Tous</button>
           {types.map((t) => (
             <button key={t.slug} className={`chip ${type === t.slug ? 'on' : ''}`} onClick={() => update({ type: t.slug })}>
@@ -66,7 +67,7 @@ export default function ServicesClient({ wilayas, types }) {
             </div>
           </div>
 
-          <div className="grid-4">
+          <Slider className="grid-4" label="Professionnels">
             {(items || []).map((s) => (
               <div key={s.id} className="ad-card svc-card">
                 {s.image ? (
@@ -88,7 +89,7 @@ export default function ServicesClient({ wilayas, types }) {
               <p>Publiez votre service gratuitement et recevez des demandes de toute l’Algérie.</p>
               <button className="btn btn-yellow" onClick={() => setProposeOpen(true)}>Proposer un service</button>
             </div>
-          </div>
+          </Slider>
           {items && items.length === 0 && <p className="empty">Aucun service ne correspond à votre recherche.</p>}
 
           <div className="card trust">

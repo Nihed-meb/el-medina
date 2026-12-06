@@ -1,7 +1,8 @@
 export const SITE = {
-  phone: '[VOTRE TÉLÉPHONE]',
-  email: '[VOTRE E-MAIL]',
-  hours: '[HORAIRES]',
+  // Coordonnées affichées sur le site : laisser vide pour masquer la ligne.
+  phone: '',
+  email: '',
+  hours: '',
   socials: {
     facebook: 'https://www.facebook.com/',
     instagram: 'https://www.instagram.com/',

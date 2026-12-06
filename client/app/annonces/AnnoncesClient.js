@@ -119,10 +119,10 @@ export default function AnnoncesClient({ wilayas, categories }) {
 
         <div>
           <div className="card toolbar">
-            <span><b>{data?.total ?? '…'}</b> <span className="muted">résultats</span></span>
+            <span className="tb-count"><b>{data?.total ?? '…'}</b> <span className="muted">résultat{data?.total === 1 ? '' : 's'}</span></span>
             <div className="right">
-              <span className="muted" style={{ fontSize: 14 }}>Trier par</span>
-              <select className="select" value={sp.get('sort') || 'recent'} onChange={(e) => update({ sort: e.target.value })}>
+              <label className="muted tb-sort" htmlFor="tri" style={{ fontSize: 14 }}>Trier par</label>
+              <select id="tri" className="select" value={sp.get('sort') || 'recent'} onChange={(e) => update({ sort: e.target.value })}>
                 <option value="recent">Plus récentes</option>
                 <option value="price-asc">Prix croissant</option>
                 <option value="price-desc">Prix décroissant</option>

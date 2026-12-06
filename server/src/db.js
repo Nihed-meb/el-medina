@@ -46,12 +46,24 @@ const strip = ({ _id, ...doc }) => doc;
 
 async function readMongo() {
   const data = {};
-  for (const name of LISTS) {
-    data[name] = (await mongo.db.collection(name).find({}).sort({ id: 1 }).toArray()).map(strip);
-  }
-  const s = await mongo.db.collection('settings').findOne({ _id: SETTINGS_ID });
+  const [lists, s] = await Promise.all([
+    Promise.all(LISTS.map((name) => mongo.db.collection(name).find({}).sort({ id: 1 }).toArray())),
+    mongo.db.collection('settings').findOne({ _id: SETTINGS_ID }),
+  ]);
+  LISTS.forEach((name, i) => { data[name] = lists[i].map(strip); });
   data.settings = s ? strip(s) : {};
   return data;
+}
+
+/**
+ * Mode serverless (Vercel) : plusieurs instances peuvent tourner en parallèle et s'arrêter à tout moment.
+ * On recharge donc l'état depuis MongoDB au début de chaque requête (après avoir terminé nos écritures).
+ */
+export async function refresh() {
+  if (!mongo) return;
+  await flush();
+  cache = await readMongo();
+  remember(cache);
 }
 
 async function writeAllMongo(data) {

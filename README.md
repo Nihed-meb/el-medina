@@ -140,3 +140,12 @@ mémoire synchronisé avec MongoDB, ce qui n'est pas fiable sur des fonctions se
 - Render : mettre l'adresse Vercel définitive dans `CLIENT_ORIGIN`.
 - Google Cloud › Identifiants › ID client : ajouter l'adresse Vercel dans **Origines JavaScript autorisées**.
 - Offre gratuite Render : l'API se met en veille après 15 min sans visite (premier chargement ~30-50 s).
+
+### Variante : API aussi sur Vercel
+L'API fonctionne aussi en mode serverless (détecté via la variable `VERCEL`) : à chaque requête elle recharge
+les données depuis MongoDB et termine ses écritures avant de répondre.
+1. Vercel › Add New › Project › dépôt `el-medina` › **Root Directory : `server`** (Express détecté).
+2. Variables : `MONGODB_URI`, `JWT_SECRET` (32 caractères min.), `MONGODB_DB=elmedina`, `GOOGLE_CLIENT_ID`,
+   `CLIENT_ORIGIN=https://el-medina.vercel.app`, `TRUST_PROXY=true`.
+3. Projet du site : `API_URL` = adresse du projet API, puis redéployer.
+Limites : envoi d'images ≤ 4,5 Mo par requête ; MongoDB Atlas doit autoriser `0.0.0.0/0`.

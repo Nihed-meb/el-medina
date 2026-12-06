@@ -2,7 +2,7 @@ import './env.js';
 import express from 'express';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
-import { db, save, nextId, init, close } from './db.js';
+import { db, save, nextId, init, close, refresh, flush } from './db.js';
 import { CATEGORIES, SERVICE_TYPES, WILAYAS } from './seed-data.js';
 import { registerAdmin } from './admin.js';
 import { upload, serveUploads, migrateDiskUploads, pruneUploads } from './files.js';
@@ -17,12 +17,26 @@ const app = express();
 // Derrière un hébergeur (Render) + le proxy Vercel : TRUST_PROXY=2 pour retrouver l'IP réelle du visiteur
 // (utile au limiteur de requêtes). En local : seul le proxy Next (loopback) est de confiance.
 const TRUST = process.env.TRUST_PROXY;
-app.set('trust proxy', TRUST ? (/^\d+$/.test(TRUST) ? Number(TRUST) : TRUST) : 'loopback');
+app.set('trust proxy', TRUST ? (TRUST === 'true' ? true : /^\d+$/.test(TRUST) ? Number(TRUST) : TRUST) : 'loopback');
+const SERVERLESS = !!process.env.VERCEL;
 applySecurity(app);
 app.use(express.json({ limit: '100kb' }));
 app.use(express.urlencoded({ extended: false, limit: '100kb' }));
 app.use(sanitize);
 serveUploads(app);
+
+// Vercel : état frais à chaque requête, et écritures terminées AVANT d'envoyer la réponse
+// (la fonction peut être gelée juste après).
+if (SERVERLESS) {
+  app.use('/api', async (req, res, next) => {
+    try {
+      await refresh();
+      const send = res.send.bind(res);
+      res.send = (body) => { flush().catch((e) => console.error('Écriture MongoDB :', e.message)).finally(() => send(body)); return res; };
+      next();
+    } catch (e) { next(e); }
+  });
+}
 
 /** Chaîne propre et bornée (refuse objets / tableaux envoyés à la place d'un texte). */
 const str = (v, max = 200) => (typeof v === 'string' || typeof v === 'number' ? String(v).trim().slice(0, max) : '');
@@ -398,13 +412,17 @@ app.use('/api', (_req, res) => res.status(404).json({ error: 'Route inconnue' })
 app.use(errorHandler);
 
 const mode = await init();
-if (mode === 'mongodb') {
+if (mode === 'mongodb' && !SERVERLESS) {
   const moved = await migrateDiskUploads();
   if (moved) console.log(`${moved} image(s) du disque copiée(s) dans MongoDB (GridFS).`);
   // Nettoyage quotidien des images orphelines.
   const referenced = () => [...db().annonces.flatMap((a) => a.images || []), ...db().services.map((s) => s.image), ...db().agences.map((a) => a.image)].filter((u) => String(u).startsWith('/uploads/'));
   setInterval(() => pruneUploads(referenced()).catch((e) => console.error('Nettoyage images :', e.message)), 24 * 3600 * 1000).unref();
 }
-app.listen(PORT, () => console.log(`API El Medina → http://localhost:${PORT} (stockage : ${mode})`));
+if (!SERVERLESS) {
+  app.listen(PORT, () => console.log(`API El Medina → http://localhost:${PORT} (stockage : ${mode})`));
+  for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, async () => { await close(); process.exit(0); });
+}
 
-for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, async () => { await close(); process.exit(0); });
+// Vercel importe l'application Express telle quelle.
+export default app;

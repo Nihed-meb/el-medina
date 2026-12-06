@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { Check, ArrowRight } from 'lucide-react';
 import { apiGet } from '@/lib/api';
+import Slider from './Slider';
 
 export function AgencyCard({ ag }) {
   return (
@@ -23,7 +24,7 @@ export default async function AgenciesSection() {
   if (!agences.length) return null;
   return (
     <section className="section">
-      <div className="container" style={{ padding: '0 40px' }}>
+      <div className="container agencies-wrap">
         <div className="section-head" style={{ alignItems: 'flex-end' }}>
           <div>
             <span className="eyebrow">Professionnels</span>
@@ -31,9 +32,9 @@ export default async function AgenciesSection() {
           </div>
           <Link href="/agences" className="link-blue">Voir toutes les agences <ArrowRight size={15} /></Link>
         </div>
-        <div className="grid-4">
+        <Slider className="grid-4" label="Agences et partenaires">
           {agences.slice(0, 4).map((ag) => <AgencyCard key={ag.id} ag={ag} />)}
-        </div>
+        </Slider>
       </div>
     </section>
   );
