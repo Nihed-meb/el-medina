@@ -1,5 +1,6 @@
 node_modules/
 .next/
+.next-build/
 server/data/db.json
 server/uploads/*
 !server/uploads/.gitkeep

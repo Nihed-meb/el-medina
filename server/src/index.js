@@ -14,7 +14,10 @@ const PORT = process.env.PORT || 4000;
 const JWT_SECRET = process.env.JWT_SECRET || 'dev-secret-change-me';
 
 const app = express();
-app.set('trust proxy', 'loopback');
+// Derrière un hébergeur (Render) + le proxy Vercel : TRUST_PROXY=2 pour retrouver l'IP réelle du visiteur
+// (utile au limiteur de requêtes). En local : seul le proxy Next (loopback) est de confiance.
+const TRUST = process.env.TRUST_PROXY;
+app.set('trust proxy', TRUST ? (/^\d+$/.test(TRUST) ? Number(TRUST) : TRUST) : 'loopback');
 applySecurity(app);
 app.use(express.json({ limit: '100kb' }));
 app.use(express.urlencoded({ extended: false, limit: '100kb' }));

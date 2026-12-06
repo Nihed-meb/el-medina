@@ -115,3 +115,28 @@ Fonctionnement : le navigateur ouvre la fenêtre Google ; l'API vérifie auprès
 pour cet ID client et que l'e-mail est vérifié, puis connecte le compte (même e-mail = compte lié automatiquement)
 ou en crée un. Un compte créé avec Google peut définir un mot de passe dans « Mon espace › Sécurité ».
 Aucun secret client n'est nécessaire (seul l'ID client, public, est utilisé).
+
+## Déploiement (Vercel + Render)
+
+Le site Next.js va sur **Vercel** ; l'API Express va sur **Render** (serveur permanent : l'API garde un cache
+mémoire synchronisé avec MongoDB, ce qui n'est pas fiable sur des fonctions serverless).
+
+### 1. API sur Render
+1. https://render.com → se connecter avec GitHub → **New › Blueprint** → dépôt `el-medina` (lit `render.yaml`).
+2. Renseigner les variables demandées :
+   - `MONGODB_URI` : la même chaîne que dans `server/.env`
+   - `CLIENT_ORIGIN` : l'adresse Vercel du site, ex. `https://el-medina.vercel.app`
+   - `GOOGLE_CLIENT_ID` : l'ID client Google
+3. MongoDB Atlas › **Network Access** : autoriser `0.0.0.0/0` (les IP de Render changent).
+4. Noter l'adresse de l'API, ex. `https://el-medina-api.onrender.com` (test : `/api/health` → `{"ok":true}`).
+
+### 2. Site sur Vercel
+1. https://vercel.com → **Add New › Project** → dépôt `el-medina`.
+2. **Root Directory : `client`** (framework Next.js détecté automatiquement).
+3. Variable d'environnement : `API_URL` = l'adresse Render (sans `/` final).
+4. Deploy.
+
+### 3. Après le premier déploiement
+- Render : mettre l'adresse Vercel définitive dans `CLIENT_ORIGIN`.
+- Google Cloud › Identifiants › ID client : ajouter l'adresse Vercel dans **Origines JavaScript autorisées**.
+- Offre gratuite Render : l'API se met en veille après 15 min sans visite (premier chargement ~30-50 s).

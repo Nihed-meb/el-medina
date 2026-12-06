@@ -1,0 +1,29 @@
+# Render Blueprint : API Express d'El Medina (le site Next.js est déployé sur Vercel).
+# Render › New › Blueprint › ce dépôt. Les valeurs « sync: false » se saisissent dans le tableau de bord Render.
+services:
+  - type: web
+    name: el-medina-api
+    runtime: node
+    rootDir: server
+    plan: free
+    region: frankfurt
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: "22"
+      - key: TRUST_PROXY
+        value: "2"
+      - key: MONGODB_DB
+        value: elmedina
+      - key: JWT_SECRET
+        generateValue: true
+      - key: MONGODB_URI
+        sync: false
+      - key: CLIENT_ORIGIN
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
