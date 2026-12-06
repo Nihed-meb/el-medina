@@ -3,6 +3,7 @@
 // - Sinon : dossier local server/uploads/.
 // Les URL restent /uploads/<nom> dans les deux cas : aucune route n'a besoin de changer.
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { Readable } from 'node:stream';
@@ -11,8 +12,12 @@ import multer from 'multer';
 import { GridFSBucket } from 'mongodb';
 import { mongoDb } from './db.js';
 
-export const UPLOAD_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'uploads');
-fs.mkdirSync(UPLOAD_DIR, { recursive: true });
+// Sur Vercel (serverless), le code est en lecture seule : seul le dossier temporaire est inscriptible.
+// Les images y passent par GridFS de toute façon ; ce dossier ne sert qu'en mode fichier local.
+export const UPLOAD_DIR = process.env.VERCEL
+  ? path.join(os.tmpdir(), 'uploads')
+  : path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'uploads');
+try { fs.mkdirSync(UPLOAD_DIR, { recursive: true }); } catch (e) { console.warn('Dossier uploads indisponible :', e.message); }
 
 const TYPES = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp' };
 const NAME_RE = /^[a-f0-9-]{36}\.(jpg|jpeg|png|webp)$/;
@@ -92,7 +97,8 @@ export async function migrateDiskUploads() {
   const b = bucket();
   if (!b) return 0;
   let n = 0;
-  for (const name of fs.readdirSync(UPLOAD_DIR)) {
+  const names = fs.existsSync(UPLOAD_DIR) ? fs.readdirSync(UPLOAD_DIR) : [];
+  for (const name of names) {
     if (!NAME_RE.test(name)) continue;
     if ((await b.find({ filename: name }).limit(1).toArray()).length) continue;
     await new Promise((resolve, reject) => {
