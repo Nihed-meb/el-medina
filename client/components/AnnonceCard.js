@@ -1,0 +1,29 @@
+import Link from 'next/link';
+import { MapPin } from 'lucide-react';
+import FavButton from './FavButton';
+import { BADGE, DEAL_LABEL, imgSrc, priceParts } from '@/lib/format';
+
+// variant "home"    : badge type d'offre (À vendre / À louer…), comme la page d'accueil
+// variant "listing" : badge statut (NOUVEAU / PRO…), catégorie et bouton « Voir l'annonce »
+export default function AnnonceCard({ a, variant = 'home' }) {
+  const p = priceParts(a);
+  const badge = variant === 'home' ? { label: DEAL_LABEL[a.deal] || 'À vendre', cls: 'tag-yellow' } : BADGE[a.badge];
+  return (
+    <Link href={`/annonces/${a.id}`} className="ad-card">
+      <div className="media">
+        <img src={imgSrc(a.images?.[0])} alt={a.title} loading="lazy" />
+        {badge && <span className={`tag ${badge.cls}`}>{badge.label}</span>}
+        <FavButton id={a.id} />
+      </div>
+      <div className="body">
+        {variant === 'listing' && <span className="cat">{a.categoryName}</span>}
+        <span className="title">{a.title}</span>
+        <span className="price">{p.main}{p.sub && <small>{p.sub}</small>}</span>
+        <span className={`loc ${variant === 'listing' ? 'green' : ''}`}><MapPin size={14} /> {a.city}</span>
+        {variant === 'listing' && (
+          <span className="cta"><span className="btn btn-yellow btn-block btn-sm">Voir l’annonce</span></span>
+        )}
+      </div>
+    </Link>
+  );
+}

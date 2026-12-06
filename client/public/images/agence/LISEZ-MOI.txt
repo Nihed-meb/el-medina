@@ -1,0 +1,9 @@
+Photos de l'agence El Medina Digital (page À propos)
+
+Remplacez ces 3 fichiers par vos photos en gardant les mêmes noms :
+  agence-1.jpg  -> grande photo verticale (gauche) : ex. façade ou bureaux de l'agence
+  agence-2.jpg  -> petite photo (haut droite) : ex. l'équipe
+  agence-3.jpg  -> petite photo (bas droite) : ex. l'équipe au travail / un événement
+
+Format conseillé : JPG, au moins 1000 px de large.
+Les fichiers actuels sont provisoires (photos d'annonces de démonstration).

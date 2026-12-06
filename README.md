@@ -99,3 +99,19 @@ Admin : `POST /api/admin/login`, `POST /api/admin/logout`, `GET /api/admin/me`, 
 - Connexion Google / Facebook et « mot de passe oublié » : boutons présents, à brancher (OAuth, envoi d'e-mail).
 - Bouton العربية : passe l'interface en arabe (de droite à gauche) pour le menu et le pied de page ; le contenu des pages reste à traduire (`client/lib/i18n.js`).
 "# el-medina" 
+
+## Connexion Google
+
+1. https://console.cloud.google.com → créer (ou choisir) un projet.
+2. **API et services › Écran de consentement OAuth** : type « Externe », nom « El Medina », e-mail d'assistance, puis enregistrer.
+3. **API et services › Identifiants › Créer des identifiants › ID client OAuth** :
+   - Type : **Application Web**
+   - Origines JavaScript autorisées : `http://localhost:3000` (et `https://votre-domaine` en production)
+4. Copier l'**ID client** (`xxxx.apps.googleusercontent.com`) dans `server/.env` :
+   `GOOGLE_CLIENT_ID=xxxx.apps.googleusercontent.com`
+5. Redémarrer l'API. Le bouton « Continuer avec Google » fonctionne alors sur `/connexion`.
+
+Fonctionnement : le navigateur ouvre la fenêtre Google ; l'API vérifie auprès de Google que le jeton a été émis
+pour cet ID client et que l'e-mail est vérifié, puis connecte le compte (même e-mail = compte lié automatiquement)
+ou en crée un. Un compte créé avec Google peut définir un mot de passe dans « Mon espace › Sécurité ».
+Aucun secret client n'est nécessaire (seul l'ID client, public, est utilisé).

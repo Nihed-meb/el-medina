@@ -1,0 +1,7 @@
+node_modules/
+.next/
+server/data/db.json
+server/uploads/*
+!server/uploads/.gitkeep
+.env*
+!.env.example

@@ -1,0 +1,40 @@
+import Link from 'next/link';
+import { Check, ArrowRight } from 'lucide-react';
+import { apiGet } from '@/lib/api';
+
+export function AgencyCard({ ag }) {
+  return (
+    <div className="agency-card">
+      <div className="media">
+        <img src={ag.image} alt={ag.name} loading="lazy" />
+        {ag.verified && <span className="tag tag-yellow" style={{ borderRadius: 6, fontSize: 11, fontWeight: 800 }}><Check size={12} strokeWidth={3} /> PRO VÉRIFIÉ</span>}
+      </div>
+      <div className="body">
+        <h3>{ag.name}</h3>
+        <p className="meta">{ag.sector} · {ag.city}</p>
+        <Link href={`/agences/${ag.id}`} className="link-blue">Voir la vitrine <ArrowRight size={15} /></Link>
+      </div>
+    </div>
+  );
+}
+
+export default async function AgenciesSection() {
+  const agences = await apiGet('/api/agences', { fallback: [] });
+  if (!agences.length) return null;
+  return (
+    <section className="section">
+      <div className="container" style={{ padding: '0 40px' }}>
+        <div className="section-head" style={{ alignItems: 'flex-end' }}>
+          <div>
+            <span className="eyebrow">Professionnels</span>
+            <h2 className="h2">Nos agences et partenaires</h2>
+          </div>
+          <Link href="/agences" className="link-blue">Voir toutes les agences <ArrowRight size={15} /></Link>
+        </div>
+        <div className="grid-4">
+          {agences.slice(0, 4).map((ag) => <AgencyCard key={ag.id} ag={ag} />)}
+        </div>
+      </div>
+    </section>
+  );
+}

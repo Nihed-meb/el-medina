@@ -1,0 +1,407 @@
+import './env.js';
+import express from 'express';
+import bcrypt from 'bcryptjs';
+import jwt from 'jsonwebtoken';
+import { db, save, nextId, init, close } from './db.js';
+import { CATEGORIES, SERVICE_TYPES, WILAYAS } from './seed-data.js';
+import { registerAdmin } from './admin.js';
+import { upload, serveUploads, migrateDiskUploads, pruneUploads } from './files.js';
+import { registerInbox, notify, notifyAdmins, startConversation, unreadMessages, myConversations } from './inbox.js';
+import { applySecurity, checkConfig, sanitize, limits, errorHandler } from './security.js';
+
+checkConfig();
+const PORT = process.env.PORT || 4000;
+const JWT_SECRET = process.env.JWT_SECRET || 'dev-secret-change-me';
+
+const app = express();
+app.set('trust proxy', 'loopback');
+applySecurity(app);
+app.use(express.json({ limit: '100kb' }));
+app.use(express.urlencoded({ extended: false, limit: '100kb' }));
+app.use(sanitize);
+serveUploads(app);
+
+/** Chaîne propre et bornée (refuse objets / tableaux envoyés à la place d'un texte). */
+const str = (v, max = 200) => (typeof v === 'string' || typeof v === 'number' ? String(v).trim().slice(0, max) : '');
+const MIN_PASSWORD = 8;
+
+/* ---------- helpers ---------- */
+const publicUser = (u) => u && { id: u.id, username: u.username, name: u.name, email: u.email, phone: u.phone, city: u.city, type: u.type, role: u.role || 'user', blocked: !!u.blocked, createdAt: u.createdAt, google: !!u.googleId, avatar: u.avatar || null, hasPassword: !u.noPassword };
+const isOnline = (a) => (a.status || 'online') === 'online';
+const sellerOf = (a) => {
+  const u = db().users.find((x) => x.id === a.ownerId);
+  return u ? { id: u.id, name: u.name, type: u.type, since: new Date(u.createdAt).getFullYear() } : null;
+};
+const withMeta = (a) => ({ ...a, categoryName: CATEGORIES.find((c) => c.slug === a.category)?.name || a.category });
+const norm = (s = '') => s.toString().normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+
+function auth(required = true) {
+  return (req, res, next) => {
+    const h = req.headers.authorization || '';
+    const token = h.startsWith('Bearer ') ? h.slice(7) : null;
+    if (token) {
+      try {
+        const { sub } = jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] });
+        req.user = db().users.find((u) => u.id === sub && !u.blocked);
+      } catch { /* token invalide */ }
+    }
+    if (required && !req.user) return res.status(401).json({ error: 'Authentification requise' });
+    next();
+  };
+}
+const sign = (u) => jwt.sign({ sub: u.id }, JWT_SECRET, { expiresIn: '30d', algorithm: 'HS256' });
+const moderationOn = (u) => !!db().settings?.moderation && u.role !== 'admin';
+const isEmail = (e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e || '');
+
+/* ---------- référentiels ---------- */
+app.get('/api/health', (_req, res) => res.json({ ok: true }));
+app.get('/api/categories', (_req, res) => {
+  const counts = {};
+  db().annonces.filter(isOnline).forEach((a) => (counts[a.category] = (counts[a.category] || 0) + 1));
+  res.json(CATEGORIES.map((c) => ({ ...c, count: counts[c.slug] || 0 })));
+});
+app.get('/api/wilayas', (_req, res) => res.json(WILAYAS));
+app.get('/api/service-types', (_req, res) => res.json(SERVICE_TYPES));
+app.get('/api/stats', (_req, res) => res.json({ years: 10, searchesPerDay: 27000, transactionsPerHour: 20, recommendationsPerDay: 50, annonces: db().annonces.length }));
+
+/* ---------- annonces ---------- */
+app.get('/api/annonces', (req, res) => {
+  const { q, category, wilaya, min, max, withPrice, sort = 'recent', page = 1, limit = 12, owner, deal } = req.query;
+  const cats = category ? String(category).split(',').filter(Boolean) : [];
+  let list = db().annonces.filter(isOnline);
+  if (q) list = list.filter((a) => norm(a.title + ' ' + a.description + ' ' + a.city).includes(norm(q)));
+  if (cats.length) list = list.filter((a) => cats.includes(a.category));
+  if (wilaya) list = list.filter((a) => norm(a.wilaya) === norm(wilaya) || norm(a.city) === norm(wilaya));
+  if (withPrice === '1') list = list.filter((a) => a.price != null);
+  if (min) list = list.filter((a) => a.price != null && a.price >= Number(min));
+  if (max) list = list.filter((a) => a.price != null && a.price <= Number(max));
+  if (owner) list = list.filter((a) => a.ownerId === Number(owner));
+  if (deal) list = list.filter((a) => (a.deal || 'vente') === String(deal));
+  const sorters = {
+    recent: (a, b) => b.createdAt.localeCompare(a.createdAt),
+    'price-asc': (a, b) => (a.price ?? Infinity) - (b.price ?? Infinity),
+    'price-desc': (a, b) => (b.price ?? -1) - (a.price ?? -1),
+  };
+  list.sort(sorters[sort] || sorters.recent);
+  const total = list.length;
+  const lim = Math.min(Number(limit) || 12, 50);
+  const p = Math.max(Number(page) || 1, 1);
+  res.json({ total, page: p, pages: Math.max(1, Math.ceil(total / lim)), items: list.slice((p - 1) * lim, p * lim).map(withMeta) });
+});
+
+app.get('/api/annonces/:id', (req, res) => {
+  const a = db().annonces.find((x) => x.id === Number(req.params.id));
+  if (!a) return res.status(404).json({ error: 'Annonce introuvable' });
+  a.views = (a.views || 0) + 1;
+  save();
+  const similar = db().annonces.filter((x) => isOnline(x) && x.category === a.category && x.id !== a.id).slice(0, 4).map(withMeta);
+  res.json({ ...withMeta(a), seller: sellerOf(a), similar });
+});
+
+app.get('/api/annonces/:id/phone', (req, res) => {
+  const a = db().annonces.find((x) => x.id === Number(req.params.id));
+  if (!a) return res.status(404).json({ error: 'Annonce introuvable' });
+  const u = db().users.find((x) => x.id === a.ownerId);
+  res.json({ phone: a.phone || u?.phone || 'Numéro non communiqué' });
+});
+
+function readAnnonceBody(body) {
+  const price = body.price === '' || body.price == null ? null : Number(String(body.price).replace(/\s/g, ''));
+  return {
+    title: String(body.title || '').trim().slice(0, 120),
+    category: body.category,
+    deal: body.deal || 'vente',
+    description: String(body.description || '').trim().slice(0, 5000),
+    price: Number.isFinite(price) ? price : null,
+    priceLabel: price == null ? (body.category === 'services' ? 'Sur devis' : 'Prix à discuter') : undefined,
+    city: String(body.city || '').trim(),
+    wilaya: body.wilaya || '',
+    phone: String(body.phone || '').trim(),
+  };
+}
+
+app.post('/api/annonces', auth(), limits.uploads, upload.array('images', 8), (req, res) => {
+  const data = readAnnonceBody(req.body);
+  if (!data.title || !CATEGORIES.some((c) => c.slug === data.category) || !data.wilaya) {
+    return res.status(400).json({ error: 'Titre, catégorie et wilaya sont obligatoires' });
+  }
+  const images = (req.files || []).map((f) => '/uploads/' + f.filename);
+  const a = { id: nextId('annonces'), ...data, city: data.city || data.wilaya, images, badge: 'nouveau', attrs: {}, ownerId: req.user.id, status: moderationOn(req.user) ? 'pending' : 'online', views: 0, createdAt: new Date().toISOString() };
+  db().annonces.push(a);
+  save();
+  if (a.status === 'pending') {
+    notify(req.user.id, { type: 'annonce', title: 'Annonce envoyée en validation', body: `« ${a.title} » sera en ligne après vérification par notre équipe.`, link: '/mon-compte?tab=annonces' });
+    notifyAdmins({ type: 'moderation', key: 'mod-annonces', title: 'Nouvelle annonce à valider', titleMany: (n) => `${n} annonces à valider`, body: a.title, link: '/admin' });
+  } else notify(req.user.id, { type: 'annonce', title: 'Annonce publiée', body: `« ${a.title} » est en ligne.`, link: `/annonces/${a.id}` });
+  res.status(201).json(withMeta(a));
+});
+
+app.put('/api/annonces/:id', auth(), limits.uploads, upload.array('images', 8), (req, res) => {
+  const a = db().annonces.find((x) => x.id === Number(req.params.id));
+  if (!a) return res.status(404).json({ error: 'Annonce introuvable' });
+  if (a.ownerId !== req.user.id) return res.status(403).json({ error: 'Non autorisé' });
+  const data = readAnnonceBody({ ...a, ...req.body });
+  Object.assign(a, data);
+  if (req.files?.length) a.images = req.files.map((f) => '/uploads/' + f.filename);
+  save();
+  res.json(withMeta(a));
+});
+
+app.delete('/api/annonces/:id', auth(), (req, res) => {
+  const list = db().annonces;
+  const i = list.findIndex((x) => x.id === Number(req.params.id));
+  if (i < 0) return res.status(404).json({ error: 'Annonce introuvable' });
+  if (list[i].ownerId !== req.user.id) return res.status(403).json({ error: 'Non autorisé' });
+  list.splice(i, 1);
+  save();
+  res.json({ ok: true });
+});
+
+/* ---------- services / agences / faq ---------- */
+app.get('/api/services', (req, res) => {
+  const { q, type, wilaya, sort = 'recent' } = req.query;
+  let list = db().services.filter(isOnline);
+  if (q) list = list.filter((s) => norm(s.title).includes(norm(q)));
+  if (type) list = list.filter((s) => s.type === type);
+  if (wilaya) list = list.filter((s) => norm(s.wilaya) === norm(wilaya));
+  list.sort(sort === 'popular' ? (a, b) => b.views - a.views : (a, b) => b.createdAt.localeCompare(a.createdAt));
+  res.json(list.map((s) => ({ ...s, typeName: SERVICE_TYPES.find((t) => t.slug === s.type)?.name })));
+});
+app.post('/api/services', auth(), limits.uploads, upload.single('image'), (req, res) => {
+  const { title, type, wilaya, city } = req.body;
+  if (!title || !SERVICE_TYPES.some((t) => t.slug === type) || !wilaya) return res.status(400).json({ error: 'Titre, type et wilaya sont obligatoires' });
+  const s = { id: nextId('services'), title, type, wilaya, city: city || wilaya, priceLabel: 'Sur devis', image: req.file ? '/uploads/' + req.file.filename : null, views: 0, ownerId: req.user.id, createdAt: new Date().toISOString() };
+  if (moderationOn(req.user)) s.status = 'pending';
+  db().services.push(s);
+  save();
+  if (s.status === 'pending') {
+    notify(req.user.id, { type: 'service', title: 'Service envoyé en validation', body: `« ${s.title} » apparaîtra dans l’annuaire après vérification.`, link: '/mon-compte?tab=services' });
+    notifyAdmins({ type: 'moderation', key: 'mod-services', title: 'Nouveau service à valider', titleMany: (n) => `${n} services à valider`, body: s.title, link: '/admin' });
+  }
+  res.status(201).json(s);
+});
+app.get('/api/agences', (_req, res) => res.json(db().agences));
+app.get('/api/agences/:id', (req, res) => {
+  const ag = db().agences.find((x) => x.id === Number(req.params.id));
+  if (!ag) return res.status(404).json({ error: 'Agence introuvable' });
+  res.json({ ...ag, annonces: db().annonces.filter((a) => a.agenceId === ag.id).map(withMeta) });
+});
+app.get('/api/faq', (_req, res) => res.json(db().faq));
+
+/* ---------- auth ---------- */
+app.post('/api/auth/register', limits.register, (req, res) => {
+  const username = str(req.body?.username, 40);
+  const email = str(req.body?.email, 120).toLowerCase();
+  const phone = str(req.body?.phone, 30);
+  const password = typeof req.body?.password === 'string' ? req.body.password : '';
+  if (!/^[\p{L}\p{N}_.\- ]{3,40}$/u.test(username) || !isEmail(email) || password.length < MIN_PASSWORD || password.length > 128) {
+    return res.status(400).json({ error: `Nom d’utilisateur (3 à 40 caractères), e-mail valide et mot de passe (${MIN_PASSWORD} caractères min.) requis` });
+  }
+  const users = db().users;
+  if (users.some((u) => u.username.toLowerCase() === username.toLowerCase() || u.email.toLowerCase() === email)) {
+    return res.status(409).json({ error: 'Ce nom d’utilisateur ou cet e-mail est déjà utilisé' });
+  }
+  const u = { id: nextId('users'), username, name: username, email, phone, city: '', type: 'Particulier', passwordHash: bcrypt.hashSync(password, 12), favorites: [], createdAt: new Date().toISOString() };
+  users.push(u);
+  save();
+  notify(u.id, { type: 'welcome', title: 'Bienvenue sur El Medina !', body: 'Votre compte est prêt. Publiez votre première annonce gratuitement.', link: '/publier' });
+  notifyAdmins({ type: 'user', key: 'new-users', title: `Nouvel inscrit : ${u.name}`, titleMany: (n) => `${n} nouveaux inscrits`, body: u.email, link: '/admin' });
+  res.status(201).json({ token: sign(u), user: publicUser(u) });
+});
+
+/* ---------- connexion Google (OAuth 2.0, fenêtre Google) ----------
+   Le navigateur obtient un jeton d'accès Google ; on vérifie auprès de Google qu'il a bien été émis
+   pour NOTRE client (aud), que l'e-mail est vérifié, puis on connecte / lie / crée le compte. */
+const GOOGLE_CLIENT_ID = (process.env.GOOGLE_CLIENT_ID || '').trim();
+app.get('/api/auth/google/config', (_req, res) => res.json({ clientId: GOOGLE_CLIENT_ID || null }));
+
+async function googleProfile(accessToken) {
+  const info = await fetch(`https://oauth2.googleapis.com/tokeninfo?access_token=${encodeURIComponent(accessToken)}`).then((r) => (r.ok ? r.json() : null));
+  if (!info || info.aud !== GOOGLE_CLIENT_ID || Number(info.exp) * 1000 < Date.now()) return null;
+  const p = await fetch('https://openidconnect.googleapis.com/v1/userinfo', { headers: { Authorization: `Bearer ${accessToken}` } }).then((r) => (r.ok ? r.json() : null));
+  if (!p?.sub || p.sub !== info.sub || !p.email || p.email_verified !== true) return null;
+  return p;
+}
+function uniqueUsername(base) {
+  const users = db().users;
+  let root = (base || 'membre').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\p{L}\p{N}_.-]/gu, '').slice(0, 30);
+  if (root.length < 3) root = `membre${root}`;
+  let name = root;
+  for (let i = 2; users.some((u) => u.username.toLowerCase() === name.toLowerCase()); i++) name = `${root}${i}`;
+  return name;
+}
+
+app.post('/api/auth/google', limits.auth, async (req, res, next) => {
+  try {
+    if (!GOOGLE_CLIENT_ID) return res.status(503).json({ error: 'La connexion Google n’est pas encore configurée.' });
+    const token = typeof req.body?.accessToken === 'string' ? req.body.accessToken.slice(0, 4096) : '';
+    if (!token) return res.status(400).json({ error: 'Jeton Google manquant' });
+    const g = await googleProfile(token);
+    if (!g) return res.status(401).json({ error: 'Connexion Google refusée. Réessayez.' });
+
+    const users = db().users;
+    const email = g.email.toLowerCase();
+    let u = users.find((x) => x.googleId === g.sub) || users.find((x) => x.email.toLowerCase() === email);
+    let created = false;
+    if (u) {
+      if (u.blocked) return res.status(403).json({ error: 'Ce compte a été suspendu. Contactez El Medina.' });
+      if (!u.googleId) u.googleId = g.sub; // liaison : même e-mail, vérifié par Google
+      if (!u.avatar && g.picture) u.avatar = String(g.picture).slice(0, 500);
+    } else {
+      const crypto = await import('node:crypto');
+      u = {
+        id: nextId('users'), username: uniqueUsername(email.split('@')[0]), name: str(g.name || g.given_name || email.split('@')[0], 80),
+        email, phone: '', city: '', type: 'Particulier', googleId: g.sub, avatar: g.picture ? String(g.picture).slice(0, 500) : null,
+        // Mot de passe aléatoire inutilisable : l'utilisateur pourra en définir un dans « Sécurité ».
+        passwordHash: bcrypt.hashSync(crypto.randomBytes(32).toString('hex'), 12), noPassword: true,
+        favorites: [], createdAt: new Date().toISOString(),
+      };
+      users.push(u);
+      created = true;
+    }
+    save();
+    if (created) {
+      notify(u.id, { type: 'welcome', title: 'Bienvenue sur El Medina !', body: 'Votre compte Google est connecté. Publiez votre première annonce gratuitement.', link: '/publier' });
+      notifyAdmins({ type: 'user', key: 'new-users', title: `Nouvel inscrit : ${u.name}`, titleMany: (n) => `${n} nouveaux inscrits`, body: `${u.email} (Google)`, link: '/admin' });
+    }
+    res.status(created ? 201 : 200).json({ token: sign(u), user: publicUser(u), created });
+  } catch (e) { next(e); }
+});
+
+// Empreinte factice : même durée de réponse que le compte existe ou non.
+const DUMMY_HASH = bcrypt.hashSync('compte-inexistant', 10);
+app.post('/api/auth/login', limits.auth, (req, res) => {
+  const login = str(req.body?.login, 120).toLowerCase();
+  const password = typeof req.body?.password === 'string' ? req.body.password.slice(0, 128) : '';
+  const u = login && db().users.find((x) => x.username.toLowerCase() === login || x.email.toLowerCase() === login);
+  const ok = bcrypt.compareSync(password, u ? u.passwordHash : DUMMY_HASH);
+  if (!u || !ok) return res.status(401).json({ error: 'Identifiants incorrects' });
+  if (u.blocked) return res.status(403).json({ error: 'Ce compte a été suspendu. Contactez El Medina.' });
+  res.json({ token: sign(u), user: publicUser(u) });
+});
+
+app.get('/api/auth/me', auth(), (req, res) => res.json(publicUser(req.user)));
+app.put('/api/auth/me', auth(), (req, res) => {
+  const b = req.body || {};
+  Object.assign(req.user, {
+    name: b.name != null ? str(b.name, 80) || req.user.name : req.user.name,
+    phone: b.phone != null ? str(b.phone, 30) : req.user.phone,
+    city: b.city != null ? str(b.city, 80) : req.user.city,
+  });
+  save();
+  res.json(publicUser(req.user));
+});
+
+/* ---------- espace membre ---------- */
+app.get('/api/me/dashboard', auth(), (req, res) => {
+  const u = req.user;
+  const d = db();
+  const annonces = d.annonces.filter((a) => a.ownerId === u.id).map((a) => ({ ...withMeta(a), status: a.status || 'online', favCount: d.users.filter((x) => x.favorites?.includes(a.id)).length }));
+  const favoris = d.annonces.filter((a) => u.favorites.includes(a.id) && isOnline(a)).map(withMeta);
+  const conversations = myConversations(u.id);
+  const services = d.services.filter((x) => x.ownerId === u.id).map((x) => ({ ...x, status: x.status || 'online', typeName: SERVICE_TYPES.find((t) => t.slug === x.type)?.name }));
+  const count = (list, st) => list.filter((x) => x.status === st).length;
+  const stats = {
+    annonces: { total: annonces.length, online: count(annonces, 'online'), pending: count(annonces, 'pending'), rejected: count(annonces, 'rejected') },
+    services: { total: services.length, online: count(services, 'online'), pending: count(services, 'pending') },
+    views: annonces.reduce((n, a) => n + (a.views || 0), 0) + services.reduce((n, x) => n + (x.views || 0), 0),
+    favorisRecus: annonces.reduce((n, a) => n + a.favCount, 0),
+    conversations: conversations.length,
+    unread: unreadMessages(u.id),
+    notifications: d.notifications.filter((n) => n.userId === u.id && !n.read).length,
+  };
+  res.json({ user: publicUser(u), annonces, favoris, conversations: conversations.slice(0, 5), notifications: d.notifications.filter((n) => n.userId === u.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 5).map(({ key, userId, ...n }) => n), services, stats });
+});
+app.delete('/api/services/:id', auth(), (req, res) => {
+  const list = db().services;
+  const i = list.findIndex((x) => x.id === Number(req.params.id));
+  if (i < 0) return res.status(404).json({ error: 'Service introuvable' });
+  if (list[i].ownerId !== req.user.id) return res.status(403).json({ error: 'Non autorisé' });
+  list.splice(i, 1);
+  save();
+  res.json({ ok: true });
+});
+app.put('/api/auth/password', limits.auth, auth(), (req, res) => {
+  const current = typeof req.body?.current === 'string' ? req.body.current : '';
+  const next = typeof req.body?.next === 'string' ? req.body.next : '';
+  if (!req.user.noPassword && !bcrypt.compareSync(current, req.user.passwordHash)) return res.status(400).json({ error: 'Mot de passe actuel incorrect' });
+  if (next.length < MIN_PASSWORD || next.length > 128) return res.status(400).json({ error: `Le nouveau mot de passe doit contenir au moins ${MIN_PASSWORD} caractères` });
+  req.user.passwordHash = bcrypt.hashSync(next, 12);
+  delete req.user.noPassword;
+  save();
+  res.json({ ok: true });
+});
+app.get('/api/me/favorites', auth(), (req, res) => res.json(req.user.favorites));
+app.post('/api/me/favorites/:id', auth(), (req, res) => {
+  const id = Number(req.params.id);
+  const f = req.user.favorites;
+  const i = f.indexOf(id);
+  if (i >= 0) f.splice(i, 1);
+  else {
+    f.push(id);
+    const a = db().annonces.find((x) => x.id === id);
+    if (a && a.ownerId !== req.user.id) notify(a.ownerId, { type: 'favorite', key: `fav-${a.id}`, title: 'Votre annonce a été ajoutée en favori', titleMany: (n) => `${n} personnes ont ajouté votre annonce en favori`, body: a.title, link: `/annonces/${a.id}` });
+  }
+  save();
+  res.json(f);
+});
+
+/* ---------- messages / contact / newsletter / alertes ---------- */
+app.post('/api/messages', limits.forms, auth(false), (req, res) => {
+  const name = str(req.body?.name, 80), email = str(req.body?.email, 120).toLowerCase(), body = str(req.body?.body, 2000);
+  const kind = req.body?.serviceId ? 'service' : 'annonce';
+  const ref = kind === 'service' ? db().services.find((x) => x.id === Number(req.body.serviceId)) : db().annonces.find((x) => x.id === Number(req.body?.annonceId));
+  if (!ref || !body || !(req.user || (name && isEmail(email)))) return res.status(400).json({ error: 'Message incomplet' });
+  if (!ref.ownerId || !db().users.some((u) => u.id === ref.ownerId)) return res.status(400).json({ error: 'Ce destinataire n’est plus joignable' });
+  if (req.user?.id === ref.ownerId) return res.status(400).json({ error: 'Vous ne pouvez pas vous écrire à vous-même' });
+  const c = startConversation({ kind, ref, user: req.user, guest: req.user ? null : { name, email }, body });
+  res.status(201).json({ ok: true, conversationId: req.user ? c.id : undefined });
+});
+
+app.post('/api/contact', limits.forms, (req, res) => {
+  const name = str(req.body?.name, 80), email = str(req.body?.email, 120), subject = str(req.body?.subject, 60), message = str(req.body?.message, 5000);
+  if (!name || !isEmail(email) || !message) return res.status(400).json({ error: 'Nom, e-mail valide et message sont obligatoires' });
+  db().contacts.push({ id: nextId('contacts'), name, email, subject: subject || 'Question', message: String(message).slice(0, 5000), createdAt: new Date().toISOString() });
+  save();
+  notifyAdmins({ type: 'contact', key: 'contacts', title: `Nouveau message de contact : ${name}`, titleMany: (n) => `${n} nouveaux messages de contact`, body: subject || 'Question', link: '/admin' });
+  res.status(201).json({ ok: true });
+});
+
+app.post('/api/newsletter', limits.forms, (req, res) => {
+  const email = str(req.body?.email, 120).toLowerCase();
+  if (!isEmail(email)) return res.status(400).json({ error: 'E-mail invalide' });
+  const list = db().newsletter;
+  if (!list.some((n) => n.email === email)) list.push({ id: nextId('newsletter'), email, createdAt: new Date().toISOString() });
+  save();
+  res.status(201).json({ ok: true });
+});
+
+app.post('/api/alerts', limits.forms, (req, res) => {
+  const email = str(req.body?.email, 120).toLowerCase();
+  const q = req.body?.query && typeof req.body.query === 'object' ? req.body.query : {};
+  const query = Object.fromEntries(Object.entries(q).slice(0, 10).map(([k, v]) => [str(k, 30), str(v, 100)]));
+  if (!isEmail(email)) return res.status(400).json({ error: 'E-mail invalide' });
+  db().alerts.push({ id: nextId('alerts'), email, query: query || {}, createdAt: new Date().toISOString() });
+  save();
+  res.status(201).json({ ok: true });
+});
+
+registerInbox(app, { auth, str, limits });
+
+app.use('/api/admin/login', limits.auth);
+registerAdmin(app, { upload, publicUser, withMeta, norm, jwtSecret: JWT_SECRET });
+
+app.use('/api', (_req, res) => res.status(404).json({ error: 'Route inconnue' }));
+app.use(errorHandler);
+
+const mode = await init();
+if (mode === 'mongodb') {
+  const moved = await migrateDiskUploads();
+  if (moved) console.log(`${moved} image(s) du disque copiée(s) dans MongoDB (GridFS).`);
+  // Nettoyage quotidien des images orphelines.
+  const referenced = () => [...db().annonces.flatMap((a) => a.images || []), ...db().services.map((s) => s.image), ...db().agences.map((a) => a.image)].filter((u) => String(u).startsWith('/uploads/'));
+  setInterval(() => pruneUploads(referenced()).catch((e) => console.error('Nettoyage images :', e.message)), 24 * 3600 * 1000).unref();
+}
+app.listen(PORT, () => console.log(`API El Medina → http://localhost:${PORT} (stockage : ${mode})`));
+
+for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, async () => { await close(); process.exit(0); });

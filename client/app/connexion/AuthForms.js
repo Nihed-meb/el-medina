@@ -1,0 +1,149 @@
+'use client';
+
+import Link from 'next/link';
+import { useEffect, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { User, UserPlus, Mail, Lock, Phone, Eye, EyeOff, Loader2, ArrowRight, Home, ShieldCheck, Headphones } from 'lucide-react';
+import { useApp } from '@/components/AppProvider';
+import { apiSend } from '@/lib/api';
+import { signInWithGoogle } from '@/lib/google';
+
+function Field({ icon: Icon, type = 'text', label, ...rest }) {
+  const [show, setShow] = useState(false);
+  const isPass = type === 'password';
+  return (
+    <div className="au-field">
+      <Icon size={20} className="au-ic" />
+      <input type={isPass && show ? 'text' : type} placeholder={label} aria-label={label} {...rest} />
+      {isPass && (
+        <button type="button" className="au-eye" tabIndex={-1} onClick={() => setShow((s) => !s)} aria-label={show ? 'Masquer le mot de passe' : 'Afficher le mot de passe'}>
+          {show ? <Eye size={20} /> : <EyeOff size={20} />}
+        </button>
+      )}
+    </div>
+  );
+}
+
+const GoogleIcon = () => (
+  <svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true">
+    <path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z" />
+    <path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z" />
+    <path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z" />
+    <path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z" />
+  </svg>
+);
+
+export default function AuthForms() {
+  const { login } = useApp();
+  const router = useRouter();
+  const sp = useSearchParams();
+  const next = sp.get('next') || '/mon-compte';
+  const [signup, setSignup] = useState(false);
+  const [l, setL] = useState({ login: '', password: '' });
+  const [r, setR] = useState({ username: '', email: '', phone: '', password: '' });
+  const [err, setErr] = useState('');
+  const [info, setInfo] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [gBusy, setGBusy] = useState(false);
+
+  useEffect(() => { if (sp.get('mode') === 'inscription') setSignup(true); }, [sp]);
+  useEffect(() => { setInfo(''); setErr(''); }, [signup]);
+
+  const done = ({ token, user }) => { login(token, user); router.push(next); };
+  const run = (fn) => async (e) => {
+    e.preventDefault();
+    setErr(''); setInfo(''); setBusy(true);
+    try { done(await fn()); } catch (ex) { setErr(ex.message); }
+    setBusy(false);
+  };
+  const onLogin = run(() => apiSend('/api/auth/login', { body: l, auth: false }));
+  const onRegister = run(() => apiSend('/api/auth/register', { body: { ...r, phone: r.phone ? `+213 ${r.phone}` : '' }, auth: false }));
+  const google = async () => {
+    setErr(''); setInfo(''); setGBusy(true);
+    try {
+      const r = await signInWithGoogle();
+      login(r.token, r.user);
+      router.push(r.created ? '/mon-compte?bienvenue=1' : next);
+    } catch (ex) { setErr(ex.message); }
+    setGBusy(false);
+  };
+  const ti = (forSignup) => (signup === forSignup ? 0 : -1);
+
+  return (
+    <div className="au-card">
+      <aside className="au-brand">
+        <img className="au-brand-bg" src="/images/hero.jpg" alt="" />
+        <div className="au-brand-in">
+          <div className="au-logo">
+            <img src="/images/logo-icon-white.png" alt="" />
+            <b>El Medina</b>
+            <span>Achetez • Vendez • Trouvez</span>
+          </div>
+          <h2>Votre plateforme d’annonces <span className="hl">en Algérie</span></h2>
+          <p>Trouvez ce que vous cherchez, simplement et en toute confiance.</p>
+          <ul>
+            <li><Home size={26} />Annonces fiables</li>
+            <li><ShieldCheck size={26} />Sécurité garantie</li>
+            <li><Headphones size={26} />Support dédié</li>
+          </ul>
+          <p className="au-brand-foot">Achetez · Vendez · Trouvez, partout en Algérie</p>
+        </div>
+      </aside>
+
+      <div className="au-main">
+        <div className={`au-tabs ${signup ? 'right' : ''}`} role="tablist">
+          <span className="au-tab-ind" aria-hidden="true" />
+          <button type="button" role="tab" aria-selected={!signup} className={!signup ? 'on' : ''} onClick={() => setSignup(false)}><User size={22} fill="currentColor" /> Connexion</button>
+          <button type="button" role="tab" aria-selected={signup} className={signup ? 'on' : ''} onClick={() => setSignup(true)}><UserPlus size={22} /> Inscription</button>
+        </div>
+
+        <div className="au-viewport">
+          <div className={`au-track ${signup ? 'signup' : ''}`}>
+            {/* Connexion */}
+            <form className="au-pane" onSubmit={onLogin} aria-hidden={signup}>
+              <h1>Bon retour ! <span className="wave">👋</span></h1>
+              <p className="au-sub">Connectez-vous à votre compte</p>
+              <Field icon={Mail} label="Adresse e-mail ou nom d’utilisateur" required autoComplete="username" value={l.login} onChange={(e) => setL({ ...l, login: e.target.value })} tabIndex={ti(false)} />
+              <Field icon={Lock} type="password" label="Mot de passe" required autoComplete="current-password" value={l.password} onChange={(e) => setL({ ...l, password: e.target.value })} tabIndex={ti(false)} />
+              <div className="au-row">
+                <label><input type="checkbox" defaultChecked tabIndex={ti(false)} /> Se souvenir de moi</label>
+                <button type="button" className="au-link" tabIndex={ti(false)} onClick={() => setInfo('Contactez-nous via la page Contact pour réinitialiser votre mot de passe.')}>Mot de passe oublié ?</button>
+              </div>
+              {!signup && info && <div className="msg ok">{info}</div>}
+              {!signup && err && <div className="msg err">{err}</div>}
+              <button className="au-submit" disabled={busy} tabIndex={ti(false)}>
+                {busy && !signup ? <Loader2 size={20} className="spin" /> : <>Se connecter <ArrowRight size={20} /></>}
+              </button>
+              <div className="au-or"><span>ou continuer avec</span></div>
+              <button type="button" className="au-google" onClick={google} disabled={gBusy} tabIndex={ti(false)}>{gBusy ? <Loader2 size={20} className="spin" /> : <GoogleIcon />} Continuer avec Google</button>
+              <p className="au-switch">Vous n’avez pas de compte ? <button type="button" onClick={() => setSignup(true)} tabIndex={ti(false)}>Créer un compte <ArrowRight size={17} /></button></p>
+            </form>
+
+            {/* Inscription */}
+            <form className="au-pane" onSubmit={onRegister} aria-hidden={!signup}>
+              <h1>Bienvenue ! <span className="wave">✨</span></h1>
+              <p className="au-sub">Créez votre compte gratuitement</p>
+              <Field icon={User} label="Nom d’utilisateur" required autoComplete="username" value={r.username} onChange={(e) => setR({ ...r, username: e.target.value })} tabIndex={ti(true)} />
+              <Field icon={Mail} type="email" label="Adresse e-mail" required autoComplete="email" value={r.email} onChange={(e) => setR({ ...r, email: e.target.value })} tabIndex={ti(true)} />
+              <div className="au-field">
+                <Phone size={20} className="au-ic" />
+                <span className="au-prefix">+213</span>
+                <input inputMode="tel" placeholder="5 XX XX XX XX (facultatif)" aria-label="Téléphone" value={r.phone} onChange={(e) => setR({ ...r, phone: e.target.value })} tabIndex={ti(true)} />
+              </div>
+              <Field icon={Lock} type="password" label="Mot de passe (8 caractères min.)" required minLength={8} autoComplete="new-password" value={r.password} onChange={(e) => setR({ ...r, password: e.target.value })} tabIndex={ti(true)} />
+              {signup && info && <div className="msg ok">{info}</div>}
+              {signup && err && <div className="msg err">{err}</div>}
+              <button className="au-submit" disabled={busy} tabIndex={ti(true)}>
+                {busy && signup ? <Loader2 size={20} className="spin" /> : <>Créer mon compte <ArrowRight size={20} /></>}
+              </button>
+              <div className="au-or"><span>ou continuer avec</span></div>
+              <button type="button" className="au-google" onClick={google} disabled={gBusy} tabIndex={ti(true)}>{gBusy ? <Loader2 size={20} className="spin" /> : <GoogleIcon />} S’inscrire avec Google</button>
+              <p className="au-switch">Déjà inscrit ? <button type="button" onClick={() => setSignup(false)} tabIndex={ti(true)}>Se connecter <ArrowRight size={17} /></button></p>
+              <p className="au-terms">En créant un compte, vous acceptez nos <Link href="/confidentialite">conditions</Link> et notre <Link href="/confidentialite">politique de confidentialité</Link>.</p>
+            </form>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
