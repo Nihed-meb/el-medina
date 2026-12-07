@@ -39,3 +39,18 @@ export const BADGE = {
 export function imgSrc(src) {
   return src || '/images/placeholder.svg';
 }
+
+/** « il y a 3 j », « il y a 2 ans »… (dates de publication, dernière connexion). */
+export function timeAgo(iso) {
+  if (!iso) return '';
+  const s = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
+  const n = (v, one, many) => `il y a ${v} ${v > 1 ? many : one}`;
+  if (s < 60) return 'à l’instant';
+  if (s < 3600) return n(Math.floor(s / 60), 'minute', 'minutes');
+  if (s < 86400) return n(Math.floor(s / 3600), 'heure', 'heures');
+  if (s < 30 * 86400) return n(Math.floor(s / 86400), 'jour', 'jours');
+  if (s < 365 * 86400) return `il y a ${Math.floor(s / (30 * 86400))} mois`;
+  return n(Math.floor(s / (365 * 86400)), 'an', 'ans');
+}
+
+export const accountLabel = (type) => (/pro/i.test(type || '') ? 'Professionnel' : 'Privé');

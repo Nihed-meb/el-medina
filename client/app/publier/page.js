@@ -5,10 +5,13 @@ import PublishWizard from './PublishWizard';
 export const metadata = { title: 'Déposer une annonce' };
 
 export default async function PublierPage() {
-  const wilayas = await apiGet('/api/wilayas', { fallback: [] });
+  const [wilayas, categories] = await Promise.all([
+    apiGet('/api/wilayas', { fallback: [] }),
+    apiGet('/api/categories', { fallback: [] }),
+  ]);
   return (
     <Suspense fallback={<div className="container empty">Chargement…</div>}>
-      <PublishWizard wilayas={wilayas} />
+      <PublishWizard wilayas={wilayas} categories={categories} />
     </Suspense>
   );
 }

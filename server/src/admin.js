@@ -176,7 +176,7 @@ export function registerAdmin(app, { upload, publicUser, withMeta, norm, jwtSecr
   app.patch('/api/admin/annonces/:id', ...admin, (req, res) => {
     const a = find('annonces', req.params.id);
     if (!a) return res.status(404).json({ error: 'Annonce introuvable' });
-    const { status, badge, agenceId } = req.body || {};
+    const { status, badge, agenceId, featured } = req.body || {};
     if (status !== undefined) {
       if (!STATUSES.includes(status)) return res.status(400).json({ error: 'Statut invalide' });
       const was = a.status || 'online';
@@ -186,6 +186,11 @@ export function registerAdmin(app, { upload, publicUser, withMeta, norm, jwtSecr
     }
     if (badge !== undefined) { if (!BADGES.includes(badge)) return res.status(400).json({ error: 'Badge invalide' }); a.badge = badge || undefined; }
     if (agenceId !== undefined) a.agenceId = agenceId ? Number(agenceId) : undefined;
+    if (featured !== undefined) {
+      a.featured = !!featured;
+      if (!a.featured && a.badge === 'une') a.badge = undefined; // « À la une » vaut aussi « en vedette »
+      if (a.featured) notify(a.ownerId, { type: 'approved', title: 'Votre annonce est en vedette', body: `« ${a.title} » apparaît maintenant parmi les annonces en vedette.`, link: `/annonces/${a.id}` });
+    }
     save();
     res.json(withMeta(a));
   });
@@ -217,6 +222,7 @@ export function registerAdmin(app, { upload, publicUser, withMeta, norm, jwtSecr
     d.annonces = d.annonces.filter((a) => a.ownerId !== id);
     d.services = d.services.filter((s) => s.ownerId !== id);
     d.notifications = d.notifications.filter((n) => n.userId !== id);
+    d.reviews = (d.reviews || []).filter((r) => r.userId !== id && r.sellerId !== id);
     d.conversations = d.conversations.filter((c) => !c.userIds.includes(id));
     save();
     res.json({ ok: true });

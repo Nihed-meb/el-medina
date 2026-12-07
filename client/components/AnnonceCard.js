@@ -1,7 +1,7 @@
 import Link from 'next/link';
-import { MapPin } from 'lucide-react';
+import { MapPin, Eye, Star } from 'lucide-react';
 import FavButton from './FavButton';
-import { BADGE, DEAL_LABEL, imgSrc, priceParts } from '@/lib/format';
+import { BADGE, DEAL_LABEL, imgSrc, priceParts, timeAgo } from '@/lib/format';
 
 // variant "home"    : badge type d'offre (À vendre / À louer…), comme la page d'accueil
 // variant "listing" : badge statut (NOUVEAU / PRO…), catégorie et bouton « Voir l'annonce »
@@ -13,13 +13,19 @@ export default function AnnonceCard({ a, variant = 'home' }) {
       <div className="media">
         <img src={imgSrc(a.images?.[0])} alt={a.title} loading="lazy" />
         {badge && <span className={`tag ${badge.cls}`}>{badge.label}</span>}
+        {a.featured && a.badge !== 'une' && <span className="tag tag-feat"><Star size={12} fill="currentColor" /> En vedette</span>}
+        {a.images?.length > 1 && <span className="ph-count">{a.images.length} photos</span>}
         <FavButton id={a.id} />
       </div>
       <div className="body">
-        {variant === 'listing' && <span className="cat">{a.categoryName}</span>}
+        {variant === 'listing' && <span className="cat">{a.subName || a.categoryName}</span>}
         <span className="title">{a.title}</span>
         <span className="price">{p.main}{p.sub && <small>{p.sub}</small>}</span>
         <span className={`loc ${variant === 'listing' ? 'green' : ''}`}><MapPin size={14} /> {a.city}</span>
+        <span className="ad-meta">
+          <span><Eye size={13} /> {a.views || 0} vues</span>
+          <span>{timeAgo(a.createdAt)}</span>
+        </span>
         {variant === 'listing' && (
           <span className="cta"><span className="btn btn-yellow btn-block btn-sm">Voir l’annonce</span></span>
         )}

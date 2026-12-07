@@ -1,4 +1,5 @@
 import bcrypt from 'bcryptjs';
+import { guessSub, numAttr } from './taxonomy.js';
 
 export const WILAYAS = [
   'Adrar', 'Chlef', 'Laghouat', 'Oum El Bouaghi', 'Batna', 'Béjaïa', 'Biskra', 'Béchar', 'Blida', 'Bouira',
@@ -57,9 +58,28 @@ function migrateMessages(data) {
   return true;
 }
 
+/** Sous-catégories et attributs numériques pour les annonces créées avant leur ajout. */
+function migrateAnnonces(data) {
+  let changed = false;
+  for (const a of data.annonces || []) {
+    if (a.sub === undefined) { a.sub = guessSub(a); changed = true; }
+    const at = a.attrs || (a.attrs = {});
+    for (const k of ['annee', 'km', 'surface']) {
+      if (typeof at[k] === 'string') { const n = numAttr(at[k]); if (n != null) at[k] = n; else delete at[k]; changed = true; }
+    }
+    if (typeof at.pieces === 'string') { // « F3 » = 2 chambres
+      const n = Number((at.pieces.match(/\d+/) || [])[0]);
+      if (n && at.chambres == null) at.chambres = Math.max(n - 1, 1);
+      delete at.pieces; changed = true;
+    }
+  }
+  return changed;
+}
+
 export function migrate(data) {
   let changed = false;
-  for (const k of ['conversations', 'notifications']) if (!Array.isArray(data[k])) { data[k] = []; changed = true; }
+  for (const k of ['conversations', 'notifications', 'reviews']) if (!Array.isArray(data[k])) { data[k] = []; changed = true; }
+  if (migrateAnnonces(data)) changed = true;
   if (migrateMessages(data)) changed = true;
   if (!data.settings) { data.settings = { moderation: true }; changed = true; }
   if (!data.users.some((u) => u.role === 'admin')) {

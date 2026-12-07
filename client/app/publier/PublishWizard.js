@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import WilayaSelect from '@/components/WilayaSelect';
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { ArrowRight, ArrowLeft, ImagePlus } from 'lucide-react';
 import { useApp } from '@/components/AppProvider';
@@ -15,13 +15,16 @@ const PICKABLE = CATEGORIES.filter((c) => c.image); // les 7 catégories illustr
 const STEPS = ['1. Catégorie', '2. Détails', '3. Photos', '4. Publication'];
 const DEALS = { vente: 'Vente', location: 'Location', emploi: 'Offre d’emploi', service: 'Service' };
 
-export default function PublishWizard({ wilayas }) {
+export default function PublishWizard({ wilayas, categories = [] }) {
   const { user, ready } = useApp();
   const router = useRouter();
   const sp = useSearchParams();
   const editId = sp.get('edit');
   const [step, setStep] = useState(0);
-  const [form, setForm] = useState({ category: '', deal: 'vente', title: '', description: '', price: '', wilaya: '', city: '', phone: '' });
+  const [form, setForm] = useState({ category: '', sub: '', deal: 'vente', title: '', description: '', price: '', wilaya: '', city: '', phone: '' });
+  const [attrs, setAttrs] = useState({});
+  const meta = categories.find((c) => c.slug === form.category);
+  const fields = meta?.fields || [];
   const [files, setFiles] = useState([]);
   const [existing, setExisting] = useState([]);
   const [error, setError] = useState('');
@@ -31,7 +34,8 @@ export default function PublishWizard({ wilayas }) {
     if (!editId) return;
     apiGet(`/api/annonces/${editId}`, { fallback: null }).then((a) => {
       if (!a) return;
-      setForm({ category: a.category, deal: a.deal, title: a.title, description: a.description, price: a.price ?? '', wilaya: a.wilaya, city: a.city, phone: a.phone || '' });
+      setForm({ category: a.category, sub: a.sub || '', deal: a.deal, title: a.title, description: a.description, price: a.price ?? '', wilaya: a.wilaya, city: a.city, phone: a.phone || '' });
+      setAttrs(a.attrs || {});
       setExisting(a.images || []);
     });
   }, [editId]);
@@ -68,6 +72,7 @@ export default function PublishWizard({ wilayas }) {
     setError('');
     const fd = new FormData();
     Object.entries(form).forEach(([k, v]) => fd.append(k, v));
+    fd.append('attrs', JSON.stringify(attrs));
     files.forEach((f) => fd.append('images', f));
     try {
       const a = await apiSend(editId ? `/api/annonces/${editId}` : '/api/annonces', { method: editId ? 'PUT' : 'POST', body: fd });
@@ -96,7 +101,7 @@ export default function PublishWizard({ wilayas }) {
             <div className="cat-pick">
               {PICKABLE.map((c) => (
                 <button key={c.slug} type="button" className={form.category === c.slug ? 'on' : ''}
-                  onClick={() => setForm({ ...form, category: c.slug, deal: c.slug === 'emploi' ? 'emploi' : c.slug === 'services' ? 'service' : form.deal === 'emploi' || form.deal === 'service' ? 'vente' : form.deal })}>
+                  onClick={() => { if (c.slug !== form.category) setAttrs({}); setForm({ ...form, category: c.slug, sub: c.slug === form.category ? form.sub : '', deal: c.slug === 'emploi' ? 'emploi' : c.slug === 'services' ? 'service' : form.deal === 'emploi' || form.deal === 'service' ? 'vente' : form.deal }); }}>
                   {c.image ? <img src={c.image} alt="" /> : <span className="ph"><CatIcon name={c.icon} /></span>}
                   {c.slug === 'emploi' ? 'Emplois' : c.name}
                 </button>
@@ -114,6 +119,15 @@ export default function PublishWizard({ wilayas }) {
                 <button type="button" key={k} className={form.deal === k ? 'on' : ''} onClick={() => setForm({ ...form, deal: k })}>{l}</button>
               ))}
             </div>
+            {meta?.subs?.length > 0 && (
+              <>
+                <label className="label" htmlFor="pub-sub">Sous-catégorie</label>
+                <select id="pub-sub" className="select input" value={form.sub} onChange={set('sub')}>
+                  <option value="">Choisir…</option>
+                  {meta.subs.map((x) => <option key={x.slug} value={x.slug}>{x.name}</option>)}
+                </select>
+              </>
+            )}
             <label className="label">Titre *</label>
             <input className="input" value={form.title} onChange={set('title')} maxLength={120} placeholder="ex. Seat Leon FR 2019" />
             <label className="label">Description</label>
@@ -129,6 +143,7 @@ export default function PublishWizard({ wilayas }) {
                 <input className="input" value={form.phone} onChange={set('phone')} placeholder="05 XX XX XX XX" />
               </div>
             </div>
+            {fields.length > 0 && <AttrFields fields={fields} attrs={attrs} setAttrs={setAttrs} />}
             <div className="row-2">
               <div>
                 <label className="label">Wilaya *</label>
@@ -162,7 +177,10 @@ export default function PublishWizard({ wilayas }) {
           <>
             <h2>Vérifiez et publiez</h2>
             <dl className="recap">
-              <dt>Catégorie</dt><dd>{catName(form.category)} · {DEALS[form.deal]}</dd>
+              <dt>Catégorie</dt><dd>{catName(form.category)}{form.sub && meta ? ` › ${meta.subs.find((x) => x.slug === form.sub)?.name || ''}` : ''} · {DEALS[form.deal]}</dd>
+              {fields.filter((f) => attrs[f.key] != null && attrs[f.key] !== '' && !(Array.isArray(attrs[f.key]) && !attrs[f.key].length)).map((f) => (
+                <Fragment key={f.key}><dt>{f.label}</dt><dd>{Array.isArray(attrs[f.key]) ? attrs[f.key].join(', ') : `${attrs[f.key]}${f.unit ? ` ${f.unit}` : ''}`}</dd></Fragment>
+              ))}
               <dt>Titre</dt><dd>{form.title}</dd>
               <dt>Prix</dt><dd>{price > 0 ? `${formatDA(price)} (${millions(price)})` : form.category === 'services' ? 'Sur devis' : 'Prix à discuter'}</dd>
               <dt>Localisation</dt><dd>{form.city ? `${form.city}, ` : ''}{form.wilaya}</dd>
@@ -183,5 +201,46 @@ export default function PublishWizard({ wilayas }) {
         </div>
       </div>
     </div>
+  );
+}
+
+/** Champs propres à la catégorie (marque, année, chambres, caractéristiques…). */
+function AttrFields({ fields, attrs, setAttrs }) {
+  const setVal = (k, v) => setAttrs((a) => ({ ...a, [k]: v }));
+  const toggle = (k, v) => setAttrs((a) => {
+    const cur = Array.isArray(a[k]) ? a[k] : [];
+    return { ...a, [k]: cur.includes(v) ? cur.filter((x) => x !== v) : [...cur, v] };
+  });
+  const simple = fields.filter((f) => f.type !== 'multi');
+  return (
+    <>
+      <div className="attr-grid">
+        {simple.map((f) => (
+          <div key={f.key}>
+            <label className="label" htmlFor={`attr-${f.key}`}>{f.label}{f.unit ? ` (${f.unit})` : ''}</label>
+            {f.type === 'select' ? (
+              <select id={`attr-${f.key}`} className="select input" value={attrs[f.key] || ''} onChange={(e) => setVal(f.key, e.target.value)}>
+                <option value="">—</option>
+                {f.options.map((o) => <option key={o} value={o}>{o}</option>)}
+              </select>
+            ) : (
+              <input id={`attr-${f.key}`} className="input" inputMode="numeric" value={attrs[f.key] ?? ''} placeholder={f.key === 'annee' || f.key === 'anneeConstruction' ? 'ex. 2019' : ''}
+                onChange={(e) => setVal(f.key, e.target.value.replace(/\D/g, '').slice(0, 9))} />
+            )}
+          </div>
+        ))}
+      </div>
+      {fields.filter((f) => f.type === 'multi').map((f) => (
+        <div key={f.key}>
+          <span className="label">{f.label}</span>
+          <div className="feat-pick">
+            {f.options.map((o) => {
+              const on = (attrs[f.key] || []).includes(o);
+              return <button type="button" key={o} className={on ? 'on' : ''} aria-pressed={on} onClick={() => toggle(f.key, o)}>{o}</button>;
+            })}
+          </div>
+        </div>
+      ))}
+    </>
   );
 }

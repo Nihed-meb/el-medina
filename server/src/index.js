@@ -4,6 +4,7 @@ import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { db, save, nextId, init, close, refresh, flush } from './db.js';
 import { CATEGORIES, SERVICE_TYPES, WILAYAS } from './seed-data.js';
+import { SUBCATEGORIES, FIELDS, WILAYA_COORDS, fieldsOf, subName, readAttrs, numAttr } from './taxonomy.js';
 import { registerAdmin } from './admin.js';
 import { upload, serveUploads, migrateDiskUploads, pruneUploads } from './files.js';
 import { registerInbox, notify, notifyAdmins, startConversation, unreadMessages, myConversations } from './inbox.js';
@@ -45,11 +46,29 @@ const MIN_PASSWORD = 8;
 /* ---------- helpers ---------- */
 const publicUser = (u) => u && { id: u.id, username: u.username, name: u.name, email: u.email, phone: u.phone, city: u.city, type: u.type, role: u.role || 'user', blocked: !!u.blocked, createdAt: u.createdAt, google: !!u.googleId, avatar: u.avatar || null, hasPassword: !u.noPassword };
 const isOnline = (a) => (a.status || 'online') === 'online';
+const ONLINE_MS = 5 * 60 * 1000;
+/** Note moyenne reçue par un vendeur (avis publiés sur ses annonces). */
+const ratingOf = (userId) => {
+  const list = (db().reviews || []).filter((r) => r.sellerId === userId);
+  return { count: list.length, avg: list.length ? Math.round((list.reduce((t, r) => t + r.rating, 0) / list.length) * 10) / 10 : 0 };
+};
 const sellerOf = (a) => {
   const u = db().users.find((x) => x.id === a.ownerId);
-  return u ? { id: u.id, name: u.name, type: u.type, since: new Date(u.createdAt).getFullYear() } : null;
+  if (!u) return null;
+  return {
+    id: u.id, name: u.name, type: u.type, since: new Date(u.createdAt).getFullYear(), createdAt: u.createdAt, avatar: u.avatar || null,
+    online: !!u.lastSeen && Date.now() - new Date(u.lastSeen).getTime() < ONLINE_MS, lastSeen: u.lastSeen || null,
+    annonces: db().annonces.filter((x) => x.ownerId === u.id && isOnline(x)).length, rating: ratingOf(u.id),
+  };
 };
-const withMeta = (a) => ({ ...a, categoryName: CATEGORIES.find((c) => c.slug === a.category)?.name || a.category });
+const isFeatured = (a) => a.featured === true || a.badge === 'une';
+const withMeta = (a) => ({
+  ...a,
+  categoryName: CATEGORIES.find((c) => c.slug === a.category)?.name || a.category,
+  subName: subName(a.category, a.sub),
+  featured: isFeatured(a),
+  sellerType: db().users.find((u) => u.id === a.ownerId)?.type || '',
+});
 const norm = (s = '') => s.toString().normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
 function auth(required = true) {
@@ -60,6 +79,11 @@ function auth(required = true) {
       try {
         const { sub } = jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] });
         req.user = db().users.find((u) => u.id === sub && !u.blocked);
+        // Statut « en ligne » du vendeur : mis à jour au plus une fois par minute.
+        if (req.user && (!req.user.lastSeen || Date.now() - new Date(req.user.lastSeen).getTime() > 60000)) {
+          req.user.lastSeen = new Date().toISOString();
+          save();
+        }
       } catch { /* token invalide */ }
     }
     if (required && !req.user) return res.status(401).json({ error: 'Authentification requise' });
@@ -75,35 +99,96 @@ app.get('/api/health', (_req, res) => res.json({ ok: true }));
 app.get('/api/categories', (_req, res) => {
   const counts = {};
   db().annonces.filter(isOnline).forEach((a) => (counts[a.category] = (counts[a.category] || 0) + 1));
-  res.json(CATEGORIES.map((c) => ({ ...c, count: counts[c.slug] || 0 })));
+  const subCounts = {};
+  db().annonces.filter(isOnline).forEach((a) => { if (a.sub) subCounts[`${a.category}/${a.sub}`] = (subCounts[`${a.category}/${a.sub}`] || 0) + 1; });
+  res.json(CATEGORIES.map((c) => ({
+    ...c,
+    count: counts[c.slug] || 0,
+    subs: (SUBCATEGORIES[c.slug] || []).map((x) => ({ ...x, count: subCounts[`${c.slug}/${x.slug}`] || 0 })),
+    fields: FIELDS[c.slug] || [],
+  })));
 });
 app.get('/api/wilayas', (_req, res) => res.json(WILAYAS));
 app.get('/api/service-types', (_req, res) => res.json(SERVICE_TYPES));
 app.get('/api/stats', (_req, res) => res.json({ years: 10, searchesPerDay: 27000, transactionsPerHour: 20, recommendationsPerDay: 50, annonces: db().annonces.length }));
 
 /* ---------- annonces ---------- */
+const listParam = (v) => (typeof v === 'string' ? v.split(',').map((x) => x.trim()).filter(Boolean) : []);
+
+/** Filtres propres à la catégorie : f_<clé>=a,b · min_<clé> / max_<clé> · features=a,b */
+function attrFilter(category, query) {
+  const tests = [];
+  for (const f of fieldsOf(category)) {
+    if (f.type === 'select') {
+      const vals = listParam(query[`f_${f.key}`]);
+      if (vals.length) tests.push((a) => vals.includes(a.attrs?.[f.key]));
+    } else if (f.type === 'number') {
+      const lo = query[`min_${f.key}`] !== undefined && query[`min_${f.key}`] !== '' ? Number(query[`min_${f.key}`]) : null;
+      const hi = query[`max_${f.key}`] !== undefined && query[`max_${f.key}`] !== '' ? Number(query[`max_${f.key}`]) : null;
+      if (Number.isFinite(lo) || Number.isFinite(hi)) {
+        tests.push((a) => {
+          const v = numAttr(a.attrs?.[f.key]);
+          return v != null && (!Number.isFinite(lo) || v >= lo) && (!Number.isFinite(hi) || v <= hi);
+        });
+      }
+    } else if (f.type === 'multi') {
+      const vals = listParam(query[f.key]);
+      if (vals.length) tests.push((a) => vals.every((v) => (a.attrs?.[f.key] || []).includes(v)));
+    }
+  }
+  return (a) => tests.every((t) => t(a));
+}
+
+/** Compteurs affichés à côté de chaque option (sur les annonces de la catégorie, avant filtres d'attributs). */
+function facetsOf(category, list) {
+  const out = {};
+  for (const f of fieldsOf(category)) {
+    if (f.type === 'number') continue;
+    const counts = {};
+    for (const a of list) {
+      const v = a.attrs?.[f.key];
+      for (const x of Array.isArray(v) ? v : v ? [v] : []) counts[x] = (counts[x] || 0) + 1;
+    }
+    out[f.key] = counts;
+  }
+  const subs = {};
+  for (const a of list) if (a.sub) subs[a.sub] = (subs[a.sub] || 0) + 1;
+  out.sub = subs;
+  return out;
+}
+
 app.get('/api/annonces', (req, res) => {
-  const { q, category, wilaya, min, max, withPrice, sort = 'recent', page = 1, limit = 12, owner, deal } = req.query;
+  const { q, category, wilaya, min, max, withPrice, sort = 'pertinent', page = 1, limit = 12, owner, deal, featured } = req.query;
   const cats = category ? String(category).split(',').filter(Boolean) : [];
+  const subs = listParam(req.query.sub);
   let list = db().annonces.filter(isOnline);
-  if (q) list = list.filter((a) => norm(a.title + ' ' + a.description + ' ' + a.city).includes(norm(q)));
+  if (q) list = list.filter((a) => norm(a.title + ' ' + a.description + ' ' + a.city + ' ' + (a.attrs?.marque || '')).includes(norm(q)));
   if (cats.length) list = list.filter((a) => cats.includes(a.category));
   if (wilaya) list = list.filter((a) => norm(a.wilaya) === norm(wilaya) || norm(a.city) === norm(wilaya));
+  if (owner) list = list.filter((a) => a.ownerId === Number(owner));
+  if (deal) list = list.filter((a) => (a.deal || 'vente') === String(deal));
+  if (featured === '1') list = list.filter(isFeatured);
+  // Une seule catégorie : sous-catégories, champs et compteurs de la catégorie.
+  const single = cats.length === 1 ? cats[0] : null;
+  const facets = single ? facetsOf(single, list) : null;
+  if (subs.length) list = list.filter((a) => subs.includes(a.sub));
+  if (single) list = list.filter(attrFilter(single, req.query));
   if (withPrice === '1') list = list.filter((a) => a.price != null);
   if (min) list = list.filter((a) => a.price != null && a.price >= Number(min));
   if (max) list = list.filter((a) => a.price != null && a.price <= Number(max));
-  if (owner) list = list.filter((a) => a.ownerId === Number(owner));
-  if (deal) list = list.filter((a) => (a.deal || 'vente') === String(deal));
+  const recent = (a, b) => b.createdAt.localeCompare(a.createdAt);
   const sorters = {
-    recent: (a, b) => b.createdAt.localeCompare(a.createdAt),
+    pertinent: (a, b) => (isFeatured(b) - isFeatured(a)) || recent(a, b),
+    recent,
     'price-asc': (a, b) => (a.price ?? Infinity) - (b.price ?? Infinity),
     'price-desc': (a, b) => (b.price ?? -1) - (a.price ?? -1),
+    vues: (a, b) => (b.views || 0) - (a.views || 0),
   };
-  list.sort(sorters[sort] || sorters.recent);
+  list.sort(sorters[sort] || sorters.pertinent);
   const total = list.length;
   const lim = Math.min(Number(limit) || 12, 50);
   const p = Math.max(Number(page) || 1, 1);
-  res.json({ total, page: p, pages: Math.max(1, Math.ceil(total / lim)), items: list.slice((p - 1) * lim, p * lim).map(withMeta) });
+  res.json({ total, page: p, pages: Math.max(1, Math.ceil(total / lim)), items: list.slice((p - 1) * lim, p * lim).map(withMeta), facets });
 });
 
 app.get('/api/annonces/:id', (req, res) => {
@@ -111,8 +196,12 @@ app.get('/api/annonces/:id', (req, res) => {
   if (!a) return res.status(404).json({ error: 'Annonce introuvable' });
   a.views = (a.views || 0) + 1;
   save();
-  const similar = db().annonces.filter((x) => isOnline(x) && x.category === a.category && x.id !== a.id).slice(0, 4).map(withMeta);
-  res.json({ ...withMeta(a), seller: sellerOf(a), similar });
+  const others = db().annonces.filter((x) => isOnline(x) && x.id !== a.id);
+  const similar = others.filter((x) => x.category === a.category)
+    .sort((x, y) => (x.sub === a.sub ? 0 : 1) - (y.sub === a.sub ? 0 : 1) || y.createdAt.localeCompare(x.createdAt)).slice(0, 6).map(withMeta);
+  const featuredList = others.filter(isFeatured).sort((x, y) => (x.category === a.category ? 0 : 1) - (y.category === a.category ? 0 : 1)).slice(0, 3).map(withMeta);
+  const coords = WILAYA_COORDS[a.wilaya] || null;
+  res.json({ ...withMeta(a), seller: sellerOf(a), similar, featuredList, coords, fields: fieldsOf(a.category), rating: annonceRating(a.id) });
 });
 
 app.get('/api/annonces/:id/phone', (req, res) => {
@@ -122,11 +211,18 @@ app.get('/api/annonces/:id/phone', (req, res) => {
   res.json({ phone: a.phone || u?.phone || 'Numéro non communiqué' });
 });
 
+const annonceRating = (id) => {
+  const list = (db().reviews || []).filter((r) => r.annonceId === id);
+  return { count: list.length, avg: list.length ? Math.round((list.reduce((t, r) => t + r.rating, 0) / list.length) * 10) / 10 : 0 };
+};
+
 function readAnnonceBody(body) {
   const price = body.price === '' || body.price == null ? null : Number(String(body.price).replace(/\s/g, ''));
   return {
     title: String(body.title || '').trim().slice(0, 120),
     category: body.category,
+    sub: (SUBCATEGORIES[body.category] || []).some((x) => x.slug === body.sub) ? body.sub : '',
+    attrs: readAttrs(body.category, body.attrs),
     deal: body.deal || 'vente',
     description: String(body.description || '').trim().slice(0, 5000),
     price: Number.isFinite(price) ? price : null,
@@ -143,7 +239,7 @@ app.post('/api/annonces', auth(), limits.uploads, upload.array('images', 8), (re
     return res.status(400).json({ error: 'Titre, catégorie et wilaya sont obligatoires' });
   }
   const images = (req.files || []).map((f) => '/uploads/' + f.filename);
-  const a = { id: nextId('annonces'), ...data, city: data.city || data.wilaya, images, badge: 'nouveau', attrs: {}, ownerId: req.user.id, status: moderationOn(req.user) ? 'pending' : 'online', views: 0, createdAt: new Date().toISOString() };
+  const a = { id: nextId('annonces'), ...data, city: data.city || data.wilaya, images, badge: 'nouveau', ownerId: req.user.id, status: moderationOn(req.user) ? 'pending' : 'online', views: 0, createdAt: new Date().toISOString() };
   db().annonces.push(a);
   save();
   if (a.status === 'pending') {
@@ -169,7 +265,8 @@ app.delete('/api/annonces/:id', auth(), (req, res) => {
   const i = list.findIndex((x) => x.id === Number(req.params.id));
   if (i < 0) return res.status(404).json({ error: 'Annonce introuvable' });
   if (list[i].ownerId !== req.user.id) return res.status(403).json({ error: 'Non autorisé' });
-  list.splice(i, 1);
+  const [gone] = list.splice(i, 1);
+  db().reviews = (db().reviews || []).filter((r) => r.annonceId !== gone.id);
   save();
   res.json({ ok: true });
 });
@@ -373,6 +470,69 @@ app.post('/api/messages', limits.forms, auth(false), (req, res) => {
   if (req.user?.id === ref.ownerId) return res.status(400).json({ error: 'Vous ne pouvez pas vous écrire à vous-même' });
   const c = startConversation({ kind, ref, user: req.user, guest: req.user ? null : { name, email }, body });
   res.status(201).json({ ok: true, conversationId: req.user ? c.id : undefined });
+});
+
+/* ---------- avis (note + commentaire) et signalements ---------- */
+const publicReview = (r) => {
+  const u = r.userId ? db().users.find((x) => x.id === r.userId) : null;
+  return { id: r.id, rating: r.rating, comment: r.comment, author: u?.name || r.guestName || 'Invité', guest: !u, avatar: u?.avatar || null, createdAt: r.createdAt, mine: false, userId: r.userId || null };
+};
+
+app.get('/api/annonces/:id/reviews', auth(false), (req, res) => {
+  const id = Number(req.params.id);
+  const list = (db().reviews || []).filter((r) => r.annonceId === id).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  res.json({ ...annonceRating(id), items: list.map((r) => ({ ...publicReview(r), mine: !!req.user && r.userId === req.user.id })) });
+});
+
+app.post('/api/annonces/:id/reviews', limits.forms, auth(false), (req, res) => {
+  const a = db().annonces.find((x) => x.id === Number(req.params.id) && isOnline(x));
+  if (!a) return res.status(404).json({ error: 'Annonce introuvable' });
+  const rating = Number(req.body?.rating);
+  const comment = str(req.body?.comment, 500);
+  const guestName = str(req.body?.name, 60);
+  if (!Number.isInteger(rating) || rating < 1 || rating > 5) return res.status(400).json({ error: 'Choisissez une note de 1 à 5 étoiles.' });
+  if (comment.length < 10) return res.status(400).json({ error: 'Votre avis doit contenir au moins 10 caractères.' });
+  if (req.user && req.user.id === a.ownerId) return res.status(400).json({ error: 'Vous ne pouvez pas noter votre propre annonce.' });
+  if (!req.user && guestName.length < 2) return res.status(400).json({ error: 'Indiquez votre nom pour publier en tant qu’invité.' });
+  db().reviews ||= [];
+  if (req.user && db().reviews.some((r) => r.annonceId === a.id && r.userId === req.user.id)) {
+    return res.status(409).json({ error: 'Vous avez déjà donné votre avis sur cette annonce.' });
+  }
+  const r = { id: nextId('reviews'), annonceId: a.id, sellerId: a.ownerId, userId: req.user?.id || null, guestName: req.user ? '' : guestName, rating, comment, createdAt: new Date().toISOString() };
+  db().reviews.push(r);
+  save();
+  notify(a.ownerId, { type: 'avis', key: `avis-${a.id}`, title: `Nouvel avis (${rating}/5) sur « ${a.title} »`, titleMany: (n) => `${n} nouveaux avis sur « ${a.title} »`, body: comment.slice(0, 120), link: `/annonces/${a.id}#avis` });
+  res.status(201).json({ ...publicReview(r), mine: !!req.user });
+});
+
+app.delete('/api/reviews/:id', auth(), (req, res) => {
+  const list = db().reviews || [];
+  const i = list.findIndex((r) => r.id === Number(req.params.id));
+  if (i < 0) return res.status(404).json({ error: 'Avis introuvable' });
+  if (list[i].userId !== req.user.id && req.user.role !== 'admin') return res.status(403).json({ error: 'Non autorisé' });
+  list.splice(i, 1);
+  save();
+  res.json({ ok: true });
+});
+
+const REPORT_REASONS = ['Arnaque ou fraude', 'Annonce en double', 'Mauvaise catégorie', 'Contenu interdit ou choquant', 'Produit déjà vendu', 'Autre'];
+app.post('/api/annonces/:id/report', limits.forms, auth(false), (req, res) => {
+  const a = db().annonces.find((x) => x.id === Number(req.params.id));
+  if (!a) return res.status(404).json({ error: 'Annonce introuvable' });
+  const reason = REPORT_REASONS.includes(req.body?.reason) ? req.body.reason : '';
+  const message = str(req.body?.message, 1000);
+  const email = req.user?.email || str(req.body?.email, 120);
+  if (!reason) return res.status(400).json({ error: 'Choisissez un motif.' });
+  if (!isEmail(email)) return res.status(400).json({ error: 'Indiquez une adresse e-mail valide.' });
+  db().contacts.push({
+    id: nextId('contacts'), name: req.user?.name || 'Visiteur', email, subject: 'Signaler un abus', annonceId: a.id,
+    message: `Annonce n° ${a.id} « ${a.title} » — motif : ${reason}.${message ? `
+
+${message}` : ''}`, createdAt: new Date().toISOString(),
+  });
+  save();
+  notifyAdmins({ type: 'moderation', key: 'reports', title: `Annonce signalée : ${a.title}`, titleMany: (n) => `${n} annonces signalées`, body: reason, link: '/admin' });
+  res.status(201).json({ ok: true });
 });
 
 app.post('/api/contact', limits.forms, (req, res) => {

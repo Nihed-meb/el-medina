@@ -23,6 +23,8 @@ export default function AnnoncesClient({ wilayas, categories }) {
 
   const selected = useMemo(() => (sp.get('category') || '').split(',').filter(Boolean), [sp]);
   const total = categories.reduce((s, c) => s + c.count, 0);
+  // Une seule catégorie cochée : sous-catégories et filtres détaillés (marque, année, chambres…).
+  const current = selected.length === 1 ? categories.find((c) => c.slug === selected[0]) : null;
 
   const update = (patch) => {
     const p = new URLSearchParams(sp.toString());
@@ -49,7 +51,10 @@ export default function AnnoncesClient({ wilayas, categories }) {
 
   const toggleCat = (slug) => {
     const next = selected.includes(slug) ? selected.filter((s) => s !== slug) : [...selected, slug];
-    update({ category: next.join(',') });
+    // Les filtres propres à une catégorie n'ont plus de sens quand la sélection change.
+    const reset = {};
+    for (const k of sp.keys()) if (k === 'sub' || k === 'features' || /^(f|min|max)_/.test(k)) reset[k] = '';
+    update({ ...reset, category: next.join(',') });
   };
 
 
@@ -59,7 +64,7 @@ export default function AnnoncesClient({ wilayas, categories }) {
         <div className="container row">
           <div>
             <div className="crumbs"><Link href="/">Accueil</Link> / <span className="cur">Annonces</span></div>
-            <h1>Toutes les annonces</h1>
+            <h1>{current ? current.name : 'Toutes les annonces'}</h1>
             <p className="lead">{data ? data.total : '…'} annonces disponibles partout en Algérie</p>
           </div>
           <form className="search-pill" onSubmit={(e) => { e.preventDefault(); update({ q }); }} role="search">
@@ -72,7 +77,7 @@ export default function AnnoncesClient({ wilayas, categories }) {
       <div className="container listing">
         <button type="button" className="filters-toggle" aria-expanded={showFilters} aria-controls="filtres" onClick={() => setShowFilters((v) => !v)}>
           <SlidersHorizontal size={18} aria-hidden="true" /> {showFilters ? 'Masquer les filtres' : 'Filtres'}
-          {(selected.length || sp.get('wilaya') || sp.get('min') || sp.get('max')) ? <span className="dot" aria-label="filtres actifs" /> : null}
+          {(selected.length || sp.get('wilaya') || sp.get('min') || sp.get('max') || sp.get('sub')) ? <span className="dot" aria-label="filtres actifs" /> : null}
         </button>
         <aside id="filtres" className={showFilters ? 'open' : ''}>
           <div className="card filter-card">
@@ -88,6 +93,8 @@ export default function AnnoncesClient({ wilayas, categories }) {
               </label>
             ))}
           </div>
+
+          {current && <CategoryFilters cat={current} facets={data?.facets} sp={sp} update={update} />}
 
           <div className="card filter-card">
             <h3>Wilaya</h3>
@@ -122,8 +129,10 @@ export default function AnnoncesClient({ wilayas, categories }) {
             <span className="tb-count"><b>{data?.total ?? '…'}</b> <span className="muted">résultat{data?.total === 1 ? '' : 's'}</span></span>
             <div className="right">
               <label className="muted tb-sort" htmlFor="tri" style={{ fontSize: 14 }}>Trier par</label>
-              <select id="tri" className="select" value={sp.get('sort') || 'recent'} onChange={(e) => update({ sort: e.target.value })}>
+              <select id="tri" className="select" value={sp.get('sort') || 'pertinent'} onChange={(e) => update({ sort: e.target.value })}>
+                <option value="pertinent">Le plus pertinent</option>
                 <option value="recent">Plus récentes</option>
+                <option value="vues">Les plus vues</option>
                 <option value="price-asc">Prix croissant</option>
                 <option value="price-desc">Prix décroissant</option>
               </select>
@@ -185,6 +194,86 @@ function AlertModal({ query, onClose }) {
           <button className="btn btn-yellow" type="submit">Créer l’alerte</button>
         </div>
       </form>
+    </div>
+  );
+}
+
+/** Filtres détaillés d'une catégorie : sous-catégories puis champs (listes, intervalles, cases). */
+function CategoryFilters({ cat, facets, sp, update }) {
+  const subs = (sp.get('sub') || '').split(',').filter(Boolean);
+  const list = (k) => (sp.get(k) || '').split(',').filter(Boolean);
+  const toggleIn = (k, v) => {
+    const cur = list(k);
+    update({ [k]: (cur.includes(v) ? cur.filter((x) => x !== v) : [...cur, v]).join(',') });
+  };
+  const count = (key, v) => facets?.[key]?.[v] ?? 0;
+  return (
+    <>
+      {cat.subs?.length > 0 && (
+        <div className="card filter-card">
+          <h3>{cat.name}</h3>
+          <label className={`check-row ${!subs.length ? 'on' : ''}`}>
+            <input type="checkbox" checked={!subs.length} onChange={() => update({ sub: '' })} />
+            N’importe lequel <span className="n">{cat.count}</span>
+          </label>
+          {cat.subs.map((x) => (
+            <label key={x.slug} className={`check-row ${subs.includes(x.slug) ? 'on' : ''}`}>
+              <input type="checkbox" checked={subs.includes(x.slug)} onChange={() => toggleIn('sub', x.slug)} />
+              {x.name} <span className="n">{facets ? count('sub', x.slug) : x.count}</span>
+            </label>
+          ))}
+        </div>
+      )}
+      {(cat.fields || []).map((f) => {
+        // Longues listes (marques, équipements) : seulement les valeurs présentes ; carte masquée si aucune.
+        const long = f.options?.length > 8;
+        const key = f.type === 'multi' ? f.key : `f_${f.key}`;
+        const visible = (f.options || []).filter((o) => !long || count(f.key, o) > 0 || list(key).includes(o));
+        if ((f.type === 'select' || f.type === 'multi') && !visible.length) return null;
+        return (
+        <div className="card filter-card" key={f.key}>
+          <h3>{f.label}{f.unit ? ` (${f.unit})` : ''}</h3>
+          {f.type === 'number' && f.filter === 'min' && (
+            <div className="min-pills" role="group" aria-label={f.label}>
+              {['', '1', '2', '3', '4', '5'].map((v) => (
+                <button key={v || 'all'} type="button" className={(sp.get(`min_${f.key}`) || '') === v ? 'on' : ''} onClick={() => update({ [`min_${f.key}`]: v })}>{v ? `${v}+` : 'Tous'}</button>
+              ))}
+            </div>
+          )}
+          {f.type === 'number' && f.filter === 'range' && <RangeFilter f={f} sp={sp} update={update} />}
+          {(f.type === 'select' || f.type === 'multi') && (
+            <div className={visible.length > 8 ? 'check-scroll' : ''}>
+              {visible.map((o) => {
+                const on = list(key).includes(o);
+                const n = count(f.key, o);
+                return (
+                  <label key={o} className={`check-row ${on ? 'on' : ''}`}>
+                    <input type="checkbox" checked={on} onChange={() => toggleIn(key, o)} />
+                    {o} <span className="n">{n}</span>
+                  </label>
+                );
+              })}
+            </div>
+          )}
+        </div>
+        );
+      })}
+    </>
+  );
+}
+
+function RangeFilter({ f, sp, update }) {
+  const [lo, setLo] = useState(sp.get(`min_${f.key}`) || '');
+  const [hi, setHi] = useState(sp.get(`max_${f.key}`) || '');
+  useEffect(() => { setLo(sp.get(`min_${f.key}`) || ''); setHi(sp.get(`max_${f.key}`) || ''); }, [sp, f.key]);
+  const apply = () => {
+    if (lo !== (sp.get(`min_${f.key}`) || '') || hi !== (sp.get(`max_${f.key}`) || '')) update({ [`min_${f.key}`]: lo, [`max_${f.key}`]: hi });
+  };
+  const onKey = (e) => { if (e.key === 'Enter') { e.preventDefault(); apply(); } };
+  return (
+    <div className="row-2">
+      <input className="input" inputMode="numeric" placeholder="Min" aria-label={`${f.label} minimum`} value={lo} onChange={(e) => setLo(e.target.value.replace(/\D/g, ''))} onBlur={apply} onKeyDown={onKey} />
+      <input className="input" inputMode="numeric" placeholder="Max" aria-label={`${f.label} maximum`} value={hi} onChange={(e) => setHi(e.target.value.replace(/\D/g, ''))} onBlur={apply} onKeyDown={onKey} />
     </div>
   );
 }

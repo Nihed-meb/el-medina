@@ -141,6 +141,7 @@ export function Annonces({ onChange }) {
                     <div className="row-actions">
                       {a.status !== 'online' && <button className="mini ok" onClick={() => patch(a.id, { status: 'online' })}>Valider</button>}
                       {a.status !== 'rejected' && <button className="mini warn" onClick={() => patch(a.id, { status: 'rejected' })}>Refuser</button>}
+                      {(() => { const f = a.featured === true || a.badge === 'une'; return <button className={`mini ${f ? '' : 'ok'}`} onClick={() => patch(a.id, { featured: !f })}>{f ? '★ Retirer vedette' : '☆ En vedette'}</button>; })()}
                       <button className="mini danger" onClick={() => del(a)}>Supprimer</button>
                     </div>
                   </td>
