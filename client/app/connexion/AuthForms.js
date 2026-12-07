@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { User, UserPlus, Mail, Lock, Phone, Eye, EyeOff, Loader2, ArrowRight, Home, ShieldCheck, Headphones } from 'lucide-react';
+import { User, UserPlus, Mail, Lock, Phone, Eye, EyeOff, Loader2, ArrowRight, ArrowLeft, Home, ShieldCheck, Headphones, MailCheck } from 'lucide-react';
 import { useApp } from '@/components/AppProvider';
 import { apiSend } from '@/lib/api';
 import { signInWithGoogle } from '@/lib/google';
@@ -46,11 +46,16 @@ export default function AuthForms() {
   const [info, setInfo] = useState('');
   const [busy, setBusy] = useState(false);
   const [gBusy, setGBusy] = useState(false);
+  const [otp, setOtp] = useState(null); // { email } : code envoyé, en attente de saisie
 
   useEffect(() => { if (sp.get('mode') === 'inscription') setSignup(true); }, [sp]);
   useEffect(() => { setInfo(''); setErr(''); }, [signup]);
 
-  const done = ({ token, user }) => { login(token, user); router.push(next); };
+  const done = (res) => {
+    if (res.otp) { setOtp({ email: res.email }); return; }
+    login(res.token, res.user);
+    router.push(next);
+  };
   const run = (fn) => async (e) => {
     e.preventDefault();
     setErr(''); setInfo(''); setBusy(true);
@@ -58,7 +63,7 @@ export default function AuthForms() {
     setBusy(false);
   };
   const onLogin = run(() => apiSend('/api/auth/login', { body: l, auth: false }));
-  const onRegister = run(() => apiSend('/api/auth/register', { body: { ...r, phone: r.phone ? `+213 ${r.phone}` : '' }, auth: false }));
+  const onRegister = run(() => apiSend('/api/auth/register', { body: { ...r, phone: r.phone ? `+213 ${r.phone}` : '', lang: t.lang }, auth: false }));
   const google = async () => {
     setErr(''); setInfo(''); setGBusy(true);
     try {
@@ -120,7 +125,10 @@ export default function AuthForms() {
               <p className="au-switch">{t('Vous n’avez pas de compte ?')} <button type="button" onClick={() => setSignup(true)} tabIndex={ti(false)}>{t('Créer un compte')} <ArrowRight size={17} /></button></p>
             </form>
 
-            {/* Inscription */}
+            {/* Inscription : formulaire, puis code reçu par e-mail */}
+            {otp ? (
+              <OtpStep email={otp.email} onBack={() => setOtp(null)} onDone={(res) => { login(res.token, res.user); router.push(next); }} />
+            ) : (
             <form className="au-pane" onSubmit={onRegister} aria-hidden={!signup}>
               <h1>{t('Bienvenue !')} <span className="wave">✨</span></h1>
               <p className="au-sub">{t('Créez votre compte gratuitement')}</p>
@@ -142,9 +150,71 @@ export default function AuthForms() {
               <p className="au-switch">{t('Déjà inscrit ?')} <button type="button" onClick={() => setSignup(false)} tabIndex={ti(true)}>{t('Se connecter')} <ArrowRight size={17} /></button></p>
               <p className="au-terms">{t('En créant un compte, vous acceptez nos')} <Link href="/confidentialite">{t('conditions')}</Link> {t('et notre')} <Link href="/confidentialite">{t('politique de confidentialité')}</Link>.</p>
             </form>
+            )}
           </div>
         </div>
       </div>
     </div>
+  );
+}
+
+/** Étape 2 de l'inscription : saisie du code à 6 chiffres envoyé par e-mail. */
+function OtpStep({ email, onBack, onDone }) {
+  const { t } = useApp();
+  const [code, setCode] = useState('');
+  const [err, setErr] = useState('');
+  const [info, setInfo] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [wait, setWait] = useState(60);
+  useEffect(() => {
+    if (wait <= 0) return undefined;
+    const id = setTimeout(() => setWait((w) => w - 1), 1000);
+    return () => clearTimeout(id);
+  }, [wait]);
+
+  const verify = async (e) => {
+    e?.preventDefault();
+    if (code.length !== 6 || busy) return;
+    setErr(''); setInfo(''); setBusy(true);
+    try { onDone(await apiSend('/api/auth/register/verify', { body: { email, code }, auth: false })); }
+    catch (ex) { setErr(ex.message); setCode(''); setBusy(false); }
+  };
+  const resend = async () => {
+    setErr(''); setInfo('');
+    try {
+      await apiSend('/api/auth/register/resend', { body: { email, lang: t.lang }, auth: false });
+      setInfo(t('Un nouveau code vient de vous être envoyé.'));
+      setWait(60);
+    } catch (ex) { setErr(ex.message); }
+  };
+
+  return (
+    <form className="au-pane au-otp" onSubmit={verify}>
+      <span className="au-otp-ic"><MailCheck size={30} /></span>
+      <h1>{t('Vérifiez votre e-mail')}</h1>
+      <p className="au-sub">{t('Nous avons envoyé un code à 6 chiffres à')} <b dir="ltr">{email}</b></p>
+      <input
+        className="au-otp-input"
+        inputMode="numeric"
+        autoComplete="one-time-code"
+        pattern="[0-9]{6}"
+        maxLength={6}
+        autoFocus
+        aria-label={t('Code de vérification')}
+        placeholder="••••••"
+        value={code}
+        onChange={(e) => setCode(e.target.value.replace(/[^0-9]/g, '').slice(0, 6))}
+      />
+      <p className="au-otp-hint">{t('Le code est valable 10 minutes. Pensez à regarder dans vos courriers indésirables.')}</p>
+      {info && <div className="msg ok">{info}</div>}
+      {err && <div className="msg err" role="alert">{err}</div>}
+      <button className="au-submit" disabled={busy || code.length !== 6}>
+        {busy ? <Loader2 size={20} className="spin" /> : <>{t('Vérifier et créer mon compte')} <ArrowRight size={20} /></>}
+      </button>
+      <div className="au-otp-acts">
+        <button type="button" onClick={onBack}><ArrowLeft size={16} /> {t('Modifier mes informations')}</button>
+        <button type="button" onClick={resend} disabled={wait > 0}>{wait > 0 ? t('Renvoyer le code ({s} s)', { s: wait }) : t('Renvoyer le code')}</button>
+      </div>
+    </form>
   );
 }

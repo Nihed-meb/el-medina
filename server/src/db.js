@@ -13,7 +13,7 @@ export const DATA_DIR = path.join(__dirname, '..', 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 
 // Collections « liste » (un document Mongo par élément) ; settings = document unique.
-const LISTS = ['users', 'annonces', 'services', 'agences', 'faq', 'messages', 'contacts', 'newsletter', 'alerts', 'conversations', 'notifications', 'reviews'];
+const LISTS = ['users', 'annonces', 'services', 'agences', 'faq', 'messages', 'contacts', 'newsletter', 'alerts', 'conversations', 'notifications', 'reviews', 'otps'];
 const SETTINGS_ID = 'app';
 
 let cache = null;

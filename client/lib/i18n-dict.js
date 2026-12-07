@@ -817,3 +817,25 @@ add({
   "Setif": ["سطيف", "Setif"],
   "Sécurité & caméras": ["الأمن والكاميرات", "Security & cameras"],
 });
+
+// ---------- Code OTP d'inscription ----------
+add({
+  "Vérifiez votre e-mail": ["تحقق من بريدك الإلكتروني", "Check your email"],
+  "Nous avons envoyé un code à 6 chiffres à": ["أرسلنا رمزًا من 6 أرقام إلى", "We sent a 6-digit code to"],
+  "Code de vérification": ["رمز التحقق", "Verification code"],
+  "Le code est valable 10 minutes. Pensez à regarder dans vos courriers indésirables.": ["الرمز صالح لمدة 10 دقائق. لا تنسَ التحقق من مجلد الرسائل غير المرغوب فيها.", "The code is valid for 10 minutes. Remember to check your spam folder."],
+  "Vérifier et créer mon compte": ["تحقق وأنشئ حسابي", "Verify and create my account"],
+  "Modifier mes informations": ["تعديل معلوماتي", "Edit my details"],
+  "Renvoyer le code": ["إعادة إرسال الرمز", "Resend code"],
+  "Renvoyer le code ({s} s)": ["إعادة إرسال الرمز ({s} ث)", "Resend code ({s} s)"],
+  "Un nouveau code vient de vous être envoyé.": ["تم إرسال رمز جديد إليك.", "A new code has just been sent to you."],
+  "Patientez une minute avant de demander un nouveau code.": ["انتظر دقيقة قبل طلب رمز جديد.", "Please wait a minute before requesting a new code."],
+  "Impossible d’envoyer le code par e-mail pour le moment. Réessayez plus tard.": ["تعذّر إرسال الرمز عبر البريد الإلكتروني حاليًا. حاول لاحقًا.", "Unable to send the code by email right now. Please try again later."],
+  "Code expiré. Demandez un nouveau code.": ["انتهت صلاحية الرمز. اطلب رمزًا جديدًا.", "Code expired. Request a new code."],
+  "Code expiré. Recommencez l’inscription.": ["انتهت صلاحية الرمز. أعد التسجيل.", "Code expired. Please sign up again."],
+  "Code incorrect.": ["الرمز غير صحيح.", "Incorrect code."],
+  "Trop d’essais. Recommencez l’inscription.": ["محاولات كثيرة. أعد التسجيل.", "Too many attempts. Please sign up again."],
+  "Trop de tentatives de connexion. Réessayez dans 15 minutes.": ["محاولات دخول كثيرة. حاول بعد 15 دقيقة.", "Too many login attempts. Try again in 15 minutes."],
+  "Trop de créations de compte depuis cette adresse. Réessayez plus tard.": ["عدد كبير من الحسابات من هذا العنوان. حاول لاحقًا.", "Too many accounts created from this address. Try again later."],
+  "Trop d’envois en peu de temps. Réessayez dans quelques minutes.": ["إرسالات كثيرة في وقت قصير. حاول بعد بضع دقائق.", "Too many submissions in a short time. Try again in a few minutes."],
+});
