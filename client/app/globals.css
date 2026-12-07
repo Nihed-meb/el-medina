@@ -1794,3 +1794,4 @@ a.us-msg-mini:hover b, a.us-notif-mini:hover b { text-decoration: underline; }
   .slider-track.hc-grid { display: flex; grid-template-columns: none; }
 }
 .detail-more.solo { grid-template-columns: 1fr; }
+.ad-card .media .tag.tag-feat { top: auto; bottom: 10px; height: auto; }
