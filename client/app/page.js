@@ -1,11 +1,10 @@
 import Link from 'next/link';
-import { ArrowRight, Search, MapPin, ShieldCheck, Plus, MessageSquare, Camera, Handshake, BadgeCheck, Star, Sparkles, Eye } from 'lucide-react';
+import { ArrowRight, ShieldCheck, Plus, MessageSquare, Camera, Handshake, Star, Sparkles, Eye } from 'lucide-react';
 import { apiGet } from '@/lib/api';
 import { PHOTOS } from '@/lib/photos';
 import { imgSrc, priceParts } from '@/lib/format';
 import HeroSearch from '@/components/HeroSearch';
 import AnnonceCard from '@/components/AnnonceCard';
-import AgenciesSection from '@/components/AgenciesSection';
 import { CatIcon } from '@/components/Icons';
 import Slider from '@/components/Slider';
 
@@ -26,10 +25,9 @@ const STEPS = [
 const nf = (n) => Number(n || 0).toLocaleString('fr-FR');
 
 export default async function HomePage() {
-  const [wilayas, recent, types, featured, cats, popular] = await Promise.all([
+  const [wilayas, recent, featured, cats, popular] = await Promise.all([
     apiGet('/api/wilayas', { fallback: [] }),
-    apiGet('/api/annonces?limit=10&sort=recent', { fallback: { items: [], total: 0 } }),
-    apiGet('/api/service-types', { fallback: [] }),
+    apiGet('/api/annonces?limit=5&sort=recent', { fallback: { items: [], total: 0 } }),
     apiGet('/api/annonces?limit=10&featured=1', { fallback: { items: [], total: 0 } }),
     apiGet('/api/categories', { fallback: [] }),
     apiGet('/api/annonces?limit=50&sort=vues', { fallback: { items: [] } }),
@@ -51,7 +49,7 @@ export default async function HomePage() {
   const seen = new Set();
   const selection = [...featured.items, ...popular.items]
     .filter((a) => plausible(a) && !seen.has(a.id) && seen.add(a.id))
-    .slice(0, 10);
+    .slice(0, 5);
 
   return (
     <>
@@ -189,61 +187,6 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* ---------- Services ---------- */}
-      {types.length > 0 && (
-        <section className="section ph-section home-services">
-          <div className="container">
-            <div className="ph-head">
-              <div>
-                <span className="eyebrow">Professionnels</span>
-                <h2>Services près de chez vous</h2>
-              </div>
-              <Link href="/services" className="ph-link">Voir l’annuaire <ArrowRight size={16} /></Link>
-            </div>
-            <Slider className="hs-grid" variant="half" label="Services">
-              {types.map((t) => (
-                <Link key={t.slug} href={`/services?type=${t.slug}`} className="hs-card">
-                  <span className="ic"><CatIcon name={t.icon} size={26} /></span>
-                  <b>{t.name}</b>
-                  <span className="go">Trouver un pro <ArrowRight size={14} /></span>
-                </Link>
-              ))}
-              <Link href="/services?proposer=1" className="hs-card add">
-                <span className="ic"><Plus size={26} /></span>
-                <b>Proposer un service</b>
-                <span className="go">Gratuit <ArrowRight size={14} /></span>
-              </Link>
-            </Slider>
-          </div>
-        </section>
-      )}
-
-      {/* ---------- Confiance ---------- */}
-      <section className="section ph-section">
-        <div className="container">
-          <ul className="ph-values">
-            <li><BadgeCheck size={26} /><b>Annonces vérifiées</b><span>Chaque annonce est relue par notre équipe avant publication.</span></li>
-            <li><ShieldCheck size={26} /><b>Signalement en un clic</b><span>Une annonce suspecte ? Signalez-la, nous intervenons rapidement.</span></li>
-            <li><MapPin size={26} /><b>Partout en Algérie</b><span>Des 58 wilayas, avec carte et filtres par commune.</span></li>
-            <li><Search size={26} /><b>Recherche précise</b><span>Marque, année, kilométrage, chambres, surface… trouvez vite.</span></li>
-          </ul>
-        </div>
-      </section>
-
-      <AgenciesSection />
-
-      {/* ---------- Appel final ---------- */}
-      <section className="section ph-section">
-        <div className="container">
-          <div className="ph-cta">
-            <div>
-              <h2>Vous avez quelque chose à vendre ?</h2>
-              <p>Touchez des acheteurs dans toute l’Algérie, sans commission ni abonnement.</p>
-            </div>
-            <Link href="/publier" className="btn btn-yellow btn-lg"><Plus size={18} /> Publier gratuitement</Link>
-          </div>
-        </div>
-      </section>
     </>
   );
 }
