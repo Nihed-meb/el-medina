@@ -7,6 +7,7 @@ import AnnonceCard from '@/components/AnnonceCard';
 import AgenciesSection from '@/components/AgenciesSection';
 import { CatIcon } from '@/components/Icons';
 import Slider from '@/components/Slider';
+import RecentlyViewed from '@/components/RecentlyViewed';
 
 export default async function HomePage() {
   const [wilayas, recent, types, cats] = await Promise.all([
@@ -80,6 +81,8 @@ export default async function HomePage() {
           </div>
         </div>
       </section>
+
+      <RecentlyViewed />
 
       {showcase.length > 0 && (
         <section className="section home-cats" style={{ paddingTop: 0 }}>

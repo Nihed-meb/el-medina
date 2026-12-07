@@ -9,7 +9,7 @@ import { useApp } from '@/components/AppProvider';
 import { CatIcon } from '@/components/Icons';
 import { CATEGORIES, catName } from '@/lib/constants';
 import { apiGet, apiSend } from '@/lib/api';
-import { formatDA, millions } from '@/lib/format';
+import { formatDA, millions, OPTIONS } from '@/lib/format';
 
 const PICKABLE = CATEGORIES.filter((c) => c.image); // les 7 catégories illustrées de la maquette
 const STEPS = ['1. Catégorie', '2. Détails', '3. Photos', '4. Publication'];
@@ -23,6 +23,7 @@ export default function PublishWizard({ wilayas, categories = [] }) {
   const [step, setStep] = useState(0);
   const [form, setForm] = useState({ category: '', sub: '', deal: 'vente', title: '', description: '', price: '', wilaya: '', city: '', phone: '' });
   const [attrs, setAttrs] = useState({});
+  const [options, setOptions] = useState({});
   const meta = categories.find((c) => c.slug === form.category);
   const fields = meta?.fields || [];
   const [files, setFiles] = useState([]);
@@ -36,6 +37,7 @@ export default function PublishWizard({ wilayas, categories = [] }) {
       if (!a) return;
       setForm({ category: a.category, sub: a.sub || '', deal: a.deal, title: a.title, description: a.description, price: a.price ?? '', wilaya: a.wilaya, city: a.city, phone: a.phone || '' });
       setAttrs(a.attrs || {});
+      setOptions(a.options || {});
       setExisting(a.images || []);
     });
   }, [editId]);
@@ -73,6 +75,7 @@ export default function PublishWizard({ wilayas, categories = [] }) {
     const fd = new FormData();
     Object.entries(form).forEach(([k, v]) => fd.append(k, v));
     fd.append('attrs', JSON.stringify(attrs));
+    fd.append('options', JSON.stringify(options));
     files.forEach((f) => fd.append('images', f));
     try {
       const a = await apiSend(editId ? `/api/annonces/${editId}` : '/api/annonces', { method: editId ? 'PUT' : 'POST', body: fd });
@@ -144,6 +147,16 @@ export default function PublishWizard({ wilayas, categories = [] }) {
               </div>
             </div>
             {fields.length > 0 && <AttrFields fields={fields} attrs={attrs} setAttrs={setAttrs} />}
+            {form.deal !== 'emploi' && (
+              <>
+                <span className="label">Options</span>
+                <div className="feat-pick">
+                  {OPTIONS.map((o) => (
+                    <button type="button" key={o.key} className={options[o.key] ? 'on' : ''} aria-pressed={!!options[o.key]} onClick={() => setOptions({ ...options, [o.key]: !options[o.key] })}>{o.label}</button>
+                  ))}
+                </div>
+              </>
+            )}
             <div className="row-2">
               <div>
                 <label className="label">Wilaya *</label>
@@ -184,6 +197,7 @@ export default function PublishWizard({ wilayas, categories = [] }) {
               <dt>Titre</dt><dd>{form.title}</dd>
               <dt>Prix</dt><dd>{price > 0 ? `${formatDA(price)} (${millions(price)})` : form.category === 'services' ? 'Sur devis' : 'Prix à discuter'}</dd>
               <dt>Localisation</dt><dd>{form.city ? `${form.city}, ` : ''}{form.wilaya}</dd>
+              {OPTIONS.some((o) => options[o.key]) && <><dt>Options</dt><dd>{OPTIONS.filter((o) => options[o.key]).map((o) => o.label).join(' · ')}</dd></>}
               <dt>Photos</dt><dd>{files.length || existing.length} photo(s)</dd>
             </dl>
           </>

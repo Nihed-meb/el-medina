@@ -34,7 +34,7 @@ function setSessionCookie(res, token, maxAgeSec) {
   res.setHeader('Set-Cookie', `${COOKIE}=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${maxAgeSec}${secure}`);
 }
 
-export function registerAdmin(app, { upload, publicUser, withMeta, norm, jwtSecret }) {
+export function registerAdmin(app, { upload, publicUser, withMeta, norm, jwtSecret, onOnline = () => {} }) {
   const requireAdmin = (req, res, next) => {
     const token = readCookie(req, COOKIE);
     if (!token) return res.status(401).json({ error: 'Session administrateur requise', code: 'NO_SESSION' });
@@ -181,7 +181,10 @@ export function registerAdmin(app, { upload, publicUser, withMeta, norm, jwtSecr
       if (!STATUSES.includes(status)) return res.status(400).json({ error: 'Statut invalide' });
       const was = a.status || 'online';
       a.status = status;
-      if (was !== status && status === 'online') notify(a.ownerId, { type: 'approved', title: 'Votre annonce est en ligne', body: `« ${a.title} » a été validée par notre équipe.`, link: `/annonces/${a.id}` });
+      if (was !== status && status === 'online') {
+        notify(a.ownerId, { type: 'approved', title: 'Votre annonce est en ligne', body: `« ${a.title} » a été validée par notre équipe.`, link: `/annonces/${a.id}` });
+        if (was === 'pending') onOnline(a);
+      }
       if (was !== status && status === 'rejected') notify(a.ownerId, { type: 'rejected', title: 'Votre annonce a été refusée', body: `« ${a.title} » ne respecte pas nos règles de publication. Modifiez-la ou contactez-nous.`, link: '/mon-compte?tab=annonces' });
     }
     if (badge !== undefined) { if (!BADGES.includes(badge)) return res.status(400).json({ error: 'Badge invalide' }); a.badge = badge || undefined; }

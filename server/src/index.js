@@ -58,16 +58,30 @@ const sellerOf = (a) => {
   return {
     id: u.id, name: u.name, type: u.type, since: new Date(u.createdAt).getFullYear(), createdAt: u.createdAt, avatar: u.avatar || null,
     online: !!u.lastSeen && Date.now() - new Date(u.lastSeen).getTime() < ONLINE_MS, lastSeen: u.lastSeen || null,
-    annonces: db().annonces.filter((x) => x.ownerId === u.id && isOnline(x)).length, rating: ratingOf(u.id),
+    annonces: db().annonces.filter((x) => x.ownerId === u.id && isPublic(x)).length, rating: ratingOf(u.id),
   };
 };
 const isFeatured = (a) => a.featured === true || a.badge === 'une';
+/** Options d'une annonce (comme Ouedkniss / Leboncoin) : livraison, échange, prix négociable. */
+const OPTIONS = ['livraison', 'echange', 'negociable'];
+const readOptions = (v) => {
+  let o = v;
+  if (typeof o === 'string') { try { o = JSON.parse(o); } catch { o = {}; } }
+  return Object.fromEntries(OPTIONS.filter((k) => o?.[k] === true || o?.[k] === 'true').map((k) => [k, true]));
+};
+/** Visible dans les recherches : en ligne et pas encore vendue. */
+const isPublic = (a) => isOnline(a) && !a.sold;
+const freshness = (a) => a.bumpedAt || a.createdAt;
+const BUMP_DAYS = 7;
+const nextBump = (a) => new Date(new Date(freshness(a)).getTime() + BUMP_DAYS * 864e5);
 const withMeta = (a) => ({
   ...a,
   categoryName: CATEGORIES.find((c) => c.slug === a.category)?.name || a.category,
   subName: subName(a.category, a.sub),
   featured: isFeatured(a),
   sellerType: db().users.find((u) => u.id === a.ownerId)?.type || '',
+  options: a.options || {},
+  nextBump: nextBump(a).toISOString(),
 });
 const norm = (s = '') => s.toString().normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
@@ -161,7 +175,11 @@ app.get('/api/annonces', (req, res) => {
   const { q, category, wilaya, min, max, withPrice, sort = 'pertinent', page = 1, limit = 12, owner, deal, featured } = req.query;
   const cats = category ? String(category).split(',').filter(Boolean) : [];
   const subs = listParam(req.query.sub);
-  let list = db().annonces.filter(isOnline);
+  // Profil d'un vendeur : ses annonces vendues restent visibles (marquées « Vendu »).
+  let list = db().annonces.filter(owner ? isOnline : isPublic);
+  const ids = listParam(req.query.ids).map(Number).slice(0, 30);
+  if (ids.length) list = list.filter((a) => ids.includes(a.id));
+  for (const k of OPTIONS) if (req.query[k] === '1') list = list.filter((a) => a.options?.[k]);
   if (q) list = list.filter((a) => norm(a.title + ' ' + a.description + ' ' + a.city + ' ' + (a.attrs?.marque || '')).includes(norm(q)));
   if (cats.length) list = list.filter((a) => cats.includes(a.category));
   if (wilaya) list = list.filter((a) => norm(a.wilaya) === norm(wilaya) || norm(a.city) === norm(wilaya));
@@ -176,7 +194,7 @@ app.get('/api/annonces', (req, res) => {
   if (withPrice === '1') list = list.filter((a) => a.price != null);
   if (min) list = list.filter((a) => a.price != null && a.price >= Number(min));
   if (max) list = list.filter((a) => a.price != null && a.price <= Number(max));
-  const recent = (a, b) => b.createdAt.localeCompare(a.createdAt);
+  const recent = (a, b) => freshness(b).localeCompare(freshness(a));
   const sorters = {
     pertinent: (a, b) => (isFeatured(b) - isFeatured(a)) || recent(a, b),
     recent,
@@ -185,6 +203,7 @@ app.get('/api/annonces', (req, res) => {
     vues: (a, b) => (b.views || 0) - (a.views || 0),
   };
   list.sort(sorters[sort] || sorters.pertinent);
+  if (owner) list.sort((a, b) => !!a.sold - !!b.sold);
   const total = list.length;
   const lim = Math.min(Number(limit) || 12, 50);
   const p = Math.max(Number(page) || 1, 1);
@@ -196,7 +215,7 @@ app.get('/api/annonces/:id', (req, res) => {
   if (!a) return res.status(404).json({ error: 'Annonce introuvable' });
   a.views = (a.views || 0) + 1;
   save();
-  const others = db().annonces.filter((x) => isOnline(x) && x.id !== a.id);
+  const others = db().annonces.filter((x) => isPublic(x) && x.id !== a.id);
   const similar = others.filter((x) => x.category === a.category)
     .sort((x, y) => (x.sub === a.sub ? 0 : 1) - (y.sub === a.sub ? 0 : 1) || y.createdAt.localeCompare(x.createdAt)).slice(0, 6).map(withMeta);
   const featuredList = others.filter(isFeatured).sort((x, y) => (x.category === a.category ? 0 : 1) - (y.category === a.category ? 0 : 1)).slice(0, 3).map(withMeta);
@@ -231,6 +250,7 @@ function readAnnonceBody(body) {
     city: String(body.city || '').trim(),
     wilaya: body.wilaya || '',
     phone: String(body.phone || '').trim(),
+    options: readOptions(body.options),
   };
 }
 
@@ -246,7 +266,10 @@ app.post('/api/annonces', auth(), limits.uploads, upload.array('images', 8), (re
   if (a.status === 'pending') {
     notify(req.user.id, { type: 'annonce', title: 'Annonce envoyée en validation', body: `« ${a.title} » sera en ligne après vérification par notre équipe.`, link: '/mon-compte?tab=annonces' });
     notifyAdmins({ type: 'moderation', key: 'mod-annonces', title: 'Nouvelle annonce à valider', titleMany: (n) => `${n} annonces à valider`, body: a.title, link: '/admin' });
-  } else notify(req.user.id, { type: 'annonce', title: 'Annonce publiée', body: `« ${a.title} » est en ligne.`, link: `/annonces/${a.id}` });
+  } else {
+    notify(req.user.id, { type: 'annonce', title: 'Annonce publiée', body: `« ${a.title} » est en ligne.`, link: `/annonces/${a.id}` });
+    runAlerts(a);
+  }
   res.status(201).json(withMeta(a));
 });
 
@@ -270,6 +293,50 @@ app.delete('/api/annonces/:id', auth(), (req, res) => {
   db().reviews = (db().reviews || []).filter((r) => r.annonceId !== gone.id);
   save();
   res.json({ ok: true });
+});
+
+/** Annonce du membre connecté (404 / 403 sinon). */
+function ownAnnonce(req, res) {
+  const a = db().annonces.find((x) => x.id === Number(req.params.id));
+  if (!a) { res.status(404).json({ error: 'Annonce introuvable' }); return null; }
+  if (a.ownerId !== req.user.id) { res.status(403).json({ error: 'Non autorisé' }); return null; }
+  return a;
+}
+
+// « Marquer comme vendu » : l'annonce sort des recherches mais reste consultable avec la mention « Vendu ».
+app.post('/api/annonces/:id/sold', auth(), (req, res) => {
+  const a = ownAnnonce(req, res);
+  if (!a) return;
+  a.sold = req.body?.sold !== false;
+  if (a.sold) a.soldAt = new Date().toISOString(); else delete a.soldAt;
+  save();
+  res.json(withMeta(a));
+});
+
+// « Remonter l'annonce » : gratuit, une fois tous les 7 jours ; elle repasse en tête des annonces récentes.
+app.post('/api/annonces/:id/bump', auth(), (req, res) => {
+  const a = ownAnnonce(req, res);
+  if (!a) return;
+  if (!isPublic(a)) return res.status(400).json({ error: 'Seules les annonces en ligne (non vendues) peuvent être remontées.' });
+  const next = nextBump(a);
+  if (next.getTime() > Date.now()) {
+    return res.status(429).json({ error: `Vous pourrez remonter cette annonce à partir du ${next.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}.`, next: next.toISOString() });
+  }
+  a.bumpedAt = new Date().toISOString();
+  save();
+  res.json(withMeta(a));
+});
+
+/* ---------- boutique publique d'un vendeur ---------- */
+app.get('/api/vendeurs/:id', (req, res) => {
+  const u = db().users.find((x) => x.id === Number(req.params.id) && !x.blocked);
+  if (!u) return res.status(404).json({ error: 'Vendeur introuvable' });
+  const items = db().annonces.filter((a) => a.ownerId === u.id && isOnline(a))
+    .sort((a, b) => (!!a.sold - !!b.sold) || freshness(b).localeCompare(freshness(a))).map(withMeta);
+  const reviews = (db().reviews || []).filter((r) => r.sellerId === u.id)
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 10).map(publicReview);
+  const views = items.reduce((n, a) => n + (a.views || 0), 0);
+  res.json({ ...sellerOf({ ownerId: u.id }), city: u.city || '', sold: items.filter((a) => a.sold).length, views, items, reviews });
 });
 
 /* ---------- services / agences / faq ---------- */
@@ -554,20 +621,59 @@ app.post('/api/newsletter', limits.forms, (req, res) => {
   res.status(201).json({ ok: true });
 });
 
-app.post('/api/alerts', limits.forms, (req, res) => {
-  const email = str(req.body?.email, 120).toLowerCase();
+const ALERT_KEYS = ['q', 'category', 'sub', 'wilaya', 'deal', 'min', 'max', ...OPTIONS];
+/** Une annonce correspond-elle aux critères d'une alerte ? */
+function alertMatches(q, a) {
+  const inList = (v, x) => String(v).split(',').includes(x);
+  if (q.category && !inList(q.category, a.category)) return false;
+  if (q.sub && !inList(q.sub, a.sub)) return false;
+  if (q.wilaya && norm(q.wilaya) !== norm(a.wilaya) && norm(q.wilaya) !== norm(a.city)) return false;
+  if (q.deal && (a.deal || 'vente') !== q.deal) return false;
+  if (q.q && !norm(`${a.title} ${a.description} ${a.city}`).includes(norm(q.q))) return false;
+  if (q.min && !(a.price != null && a.price >= Number(q.min))) return false;
+  if (q.max && !(a.price != null && a.price <= Number(q.max))) return false;
+  for (const k of OPTIONS) if (q[k] === '1' && !a.options?.[k]) return false;
+  return true;
+}
+/** Nouvelle annonce en ligne : prévient chaque membre dont une alerte correspond (une fois par membre). */
+function runAlerts(a) {
+  const done = new Set();
+  for (const al of db().alerts || []) {
+    if (!al.userId || al.userId === a.ownerId || done.has(al.userId) || !alertMatches(al.query || {}, a)) continue;
+    done.add(al.userId);
+    notify(al.userId, { type: 'alert', title: 'Nouvelle annonce pour votre alerte', body: a.title, link: `/annonces/${a.id}` });
+  }
+}
+
+app.post('/api/alerts', limits.forms, auth(), (req, res) => {
   const q = req.body?.query && typeof req.body.query === 'object' ? req.body.query : {};
-  const query = Object.fromEntries(Object.entries(q).slice(0, 10).map(([k, v]) => [str(k, 30), str(v, 100)]));
-  if (!isEmail(email)) return res.status(400).json({ error: 'E-mail invalide' });
-  db().alerts.push({ id: nextId('alerts'), email, query: query || {}, createdAt: new Date().toISOString() });
+  const query = Object.fromEntries(ALERT_KEYS.filter((k) => str(q[k], 100)).map((k) => [k, str(q[k], 100)]));
+  const mine = (db().alerts || []).filter((x) => x.userId === req.user.id);
+  if (mine.length >= 20) return res.status(400).json({ error: 'Vous avez déjà 20 alertes : supprimez-en une pour en créer une nouvelle.' });
+  if (mine.some((x) => JSON.stringify(x.query) === JSON.stringify(query))) return res.status(409).json({ error: 'Vous avez déjà une alerte pour cette recherche.' });
+  const label = str(req.body?.label, 120) || 'Toutes les annonces';
+  db().alerts.push({ id: nextId('alerts'), userId: req.user.id, email: req.user.email || '', label, query, createdAt: new Date().toISOString() });
   save();
   res.status(201).json({ ok: true });
+});
+app.get('/api/me/alerts', auth(), (req, res) => {
+  const list = (db().alerts || []).filter((x) => x.userId === req.user.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const online = db().annonces.filter(isPublic);
+  res.json(list.map(({ id, label, query, createdAt }) => ({ id, label, query, createdAt, count: online.filter((a) => alertMatches(query, a)).length })));
+});
+app.delete('/api/me/alerts/:id', auth(), (req, res) => {
+  const list = db().alerts || [];
+  const i = list.findIndex((x) => x.id === Number(req.params.id) && x.userId === req.user.id);
+  if (i < 0) return res.status(404).json({ error: 'Alerte introuvable' });
+  list.splice(i, 1);
+  save();
+  res.json({ ok: true });
 });
 
 registerInbox(app, { auth, str, limits });
 
 app.use('/api/admin/login', limits.auth);
-registerAdmin(app, { upload, publicUser, withMeta, norm, jwtSecret: JWT_SECRET });
+registerAdmin(app, { upload, publicUser, withMeta, norm, jwtSecret: JWT_SECRET, onOnline: runAlerts });
 
 app.use('/api', (_req, res) => res.status(404).json({ error: 'Route inconnue' }));
 app.use(errorHandler);

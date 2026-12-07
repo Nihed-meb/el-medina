@@ -1,13 +1,16 @@
 'use client';
 
 import Link from 'next/link';
-import { Fragment, useState } from 'react';
-import { ChevronLeft, ChevronRight, MapPin, Clock, Gauge, Fuel, Phone, ShieldCheck, Ruler, BedDouble, Bath, FileText, Eye, Check, Flag, MessageSquare, Tag, Settings2, Briefcase, CalendarDays, Circle, Star } from 'lucide-react';
+import { Fragment, useEffect, useState } from 'react';
+import { ChevronLeft, ChevronRight, MapPin, Clock, Gauge, Fuel, Phone, ShieldCheck, Ruler, BedDouble, Bath, FileText, Eye, Check, Flag, MessageSquare, Tag, Settings2, Briefcase, CalendarDays, Circle, Star, Truck, Repeat, Percent, Store, BadgeCheck } from 'lucide-react';
 import FavButton from '@/components/FavButton';
 import ContactModal from '@/components/ContactModal';
 import { apiGet } from '@/lib/api';
-import { BADGE, imgSrc, priceParts, timeAgo, accountLabel } from '@/lib/format';
-import { Stars, MapBox, Reviews, ReportModal } from './Extras';
+import { BADGE, OPTIONS, imgSrc, priceParts, timeAgo, accountLabel, waLink } from '@/lib/format';
+import { Stars, MapBox, Reviews, ReportModal, ShareBar, WhatsAppIcon } from './Extras';
+import { rememberViewed } from '@/lib/recent';
+
+const OPT_ICON = { livraison: Truck, echange: Repeat, negociable: Percent };
 
 const nf = (v) => (typeof v === 'number' ? v.toLocaleString('fr-FR') : v);
 const ICONS = { annee: CalendarDays, km: Gauge, carburant: Fuel, boite: Settings2, marque: Tag, surface: Ruler, chambres: BedDouble, sdb: Bath, anneeConstruction: CalendarDays, contrat: FileText, recruteur: Briefcase, niveau: Briefcase, heures: Clock, etat: Tag, age: CalendarDays };
@@ -34,6 +37,9 @@ export default function AnnonceDetail({ a }) {
   const badge = BADGE[a.badge];
   const go = (d) => setIdx((i) => (i + d + images.length) % images.length);
   const date = new Date(a.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+
+  useEffect(() => { rememberViewed(a.id); }, [a.id]);
+  const wa = phone && waLink(phone, `Bonjour, votre annonce « ${a.title} » sur El Medina est-elle toujours disponible ?`);
 
   const showPhone = async () => {
     const r = await apiGet(`/api/annonces/${a.id}/phone`, { fallback: { phone: 'Indisponible' } });
@@ -67,6 +73,7 @@ export default function AnnonceDetail({ a }) {
             <span className="chip-plain"><Clock size={14} /> {timeAgo(a.createdAt)}</span>
             <span className="chip-plain"><Eye size={14} /> {a.views || 0} vues</span>
           </div>
+          {a.sold && <div className="sold-banner"><BadgeCheck size={18} /> Cet article a été vendu{a.soldAt ? ` ${timeAgo(a.soldAt)}` : ''}. Découvrez les annonces similaires ci-dessous.</div>}
           <h1 className="d-title">{a.title}</h1>
           <div className="d-meta">
             <Link href={`/annonces?category=${a.category}`}>{a.categoryName}</Link>
@@ -74,6 +81,11 @@ export default function AnnonceDetail({ a }) {
             <span>· Réf. EM-{String(a.id).padStart(5, '0')} · Publiée le {date}</span>
           </div>
           <div className="d-price">{p.main}{p.sub && <small>soit {p.sub}</small>}</div>
+          {OPTIONS.some((o) => a.options?.[o.key]) && (
+            <div className="d-options">
+              {OPTIONS.filter((o) => a.options?.[o.key]).map((o) => { const I = OPT_ICON[o.key]; return <span key={o.key}><I size={16} /> {o.label}</span>; })}
+            </div>
+          )}
           <div className="d-attrs">
             <div><MapPin size={18} /> {a.city}{a.coords && <a href="#carte" className="d-maplink">Voir la carte</a>}</div>
             {plain.slice(0, 5).map(([k, v]) => {
@@ -82,15 +94,21 @@ export default function AnnonceDetail({ a }) {
             })}
           </div>
 
-          {phone ? (
-            <a href={`tel:${phone.replace(/\s/g, '')}`} className="btn btn-yellow btn-lg btn-block"><Phone size={18} /> {phone}</a>
+          {!a.sold && (phone ? (
+            <div className="d-call">
+              {/\d{6,}/.test(phone.replace(/\D/g, '')) ? (
+                <a href={`tel:${phone.replace(/[^\d+]/g, '')}`} className="btn btn-yellow btn-lg"><Phone size={18} /> {phone}</a>
+              ) : <span className="btn btn-soft btn-lg"><Phone size={18} /> {phone}</span>}
+              {wa && <a href={wa} target="_blank" rel="noopener noreferrer" className="btn btn-lg btn-wa"><WhatsAppIcon /> WhatsApp</a>}
+            </div>
           ) : (
             <button className="btn btn-yellow btn-lg btn-block" onClick={showPhone}><Phone size={18} /> Afficher le numéro</button>
-          )}
+          ))}
           <div style={{ display: 'flex', gap: 12, marginTop: 12 }}>
-            <button className="btn btn-navy btn-lg" style={{ flex: 1 }} onClick={() => setMsgOpen(true)}><MessageSquare size={18} /> Envoyer un message</button>
+            {!a.sold && <button className="btn btn-navy btn-lg" style={{ flex: 1 }} onClick={() => setMsgOpen(true)}><MessageSquare size={18} /> Envoyer un message</button>}
             <FavButton id={a.id} className="static" />
           </div>
+          <ShareBar title={a.title} />
           <button type="button" className="report-link" onClick={() => setReportOpen(true)}><Flag size={15} /> Signaler un abus</button>
 
           {s && (
@@ -107,7 +125,7 @@ export default function AnnonceDetail({ a }) {
                 <li><span>Type de compte</span><b>{accountLabel(s.type)}</b></li>
                 <li><span>Statut</span><b className={s.online ? 'green' : ''}><Circle size={9} fill="currentColor" /> {s.online ? 'En ligne' : s.lastSeen ? `Vu ${timeAgo(s.lastSeen)}` : 'Hors ligne'}</b></li>
               </ul>
-              <Link href={`/annonces?owner=${s.id}`} className="btn btn-outline btn-block btn-sm">Voir toutes ses annonces ({s.annonces})</Link>
+              <Link href={`/vendeur/${s.id}`} className="btn btn-outline btn-block btn-sm"><Store size={15} /> Voir la boutique du vendeur ({s.annonces})</Link>
             </div>
           )}
           <div className="safety">

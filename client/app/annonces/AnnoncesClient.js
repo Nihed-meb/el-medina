@@ -8,6 +8,8 @@ import { Search, LayoutGrid, List, ArrowRight, SlidersHorizontal } from 'lucide-
 import AnnonceCard from '@/components/AnnonceCard';
 import { PHOTOS } from '@/lib/photos';
 import { apiGet, apiSend } from '@/lib/api';
+import { OPTIONS } from '@/lib/format';
+import { useApp } from '@/components/AppProvider';
 
 export default function AnnoncesClient({ wilayas, categories }) {
   const router = useRouter();
@@ -77,7 +79,7 @@ export default function AnnoncesClient({ wilayas, categories }) {
       <div className="container listing">
         <button type="button" className="filters-toggle" aria-expanded={showFilters} aria-controls="filtres" onClick={() => setShowFilters((v) => !v)}>
           <SlidersHorizontal size={18} aria-hidden="true" /> {showFilters ? 'Masquer les filtres' : 'Filtres'}
-          {(selected.length || sp.get('wilaya') || sp.get('min') || sp.get('max') || sp.get('sub')) ? <span className="dot" aria-label="filtres actifs" /> : null}
+          {(selected.length || sp.get('wilaya') || sp.get('min') || sp.get('max') || sp.get('sub') || OPTIONS.some((o) => sp.get(o.key))) ? <span className="dot" aria-label="filtres actifs" /> : null}
         </button>
         <aside id="filtres" className={showFilters ? 'open' : ''}>
           <div className="card filter-card">
@@ -112,6 +114,16 @@ export default function AnnoncesClient({ wilayas, categories }) {
               <input type="checkbox" checked={sp.get('withPrice') === '1'} onChange={(e) => update({ withPrice: e.target.checked ? '1' : '' })} />
               Uniquement avec prix
             </label>
+          </div>
+
+          <div className="card filter-card">
+            <h3>Options</h3>
+            {OPTIONS.map((o) => (
+              <label key={o.key} className={`check-row ${sp.get(o.key) === '1' ? 'on' : ''}`}>
+                <input type="checkbox" checked={sp.get(o.key) === '1'} onChange={(e) => update({ [o.key]: e.target.checked ? '1' : '' })} />
+                {o.label}
+              </label>
+            ))}
           </div>
 
           <div className="alert-card">
@@ -164,35 +176,56 @@ export default function AnnoncesClient({ wilayas, categories }) {
         </div>
       </div>
 
-      {alertOpen && <AlertModal query={Object.fromEntries(sp.entries())} onClose={() => setAlertOpen(false)} />}
+      {alertOpen && <AlertModal query={Object.fromEntries(sp.entries())} label={alertLabel(sp, categories)} onClose={() => setAlertOpen(false)} />}
     </>
   );
 }
 
-function AlertModal({ query, onClose }) {
-  const [email, setEmail] = useState('');
+/** Résumé lisible d'une recherche : « Voitures · Alger · moins de 2 000 000 DA ». */
+function alertLabel(sp, categories) {
+  const cat = categories.find((c) => c.slug === sp.get('category'));
+  const sub = cat?.subs?.find((x) => x.slug === sp.get('sub'));
+  const parts = [sp.get('q') && `« ${sp.get('q')} »`, sub?.name || cat?.name, sp.get('wilaya'),
+    sp.get('min') && `dès ${Number(sp.get('min')).toLocaleString('fr-FR')} DA`, sp.get('max') && `jusqu’à ${Number(sp.get('max')).toLocaleString('fr-FR')} DA`,
+    ...OPTIONS.filter((o) => sp.get(o.key) === '1').map((o) => o.short)];
+  return parts.filter(Boolean).join(' · ') || 'Toutes les annonces';
+}
+
+function AlertModal({ query, label, onClose }) {
+  const { user } = useApp();
+  const pathname = usePathname();
+  const sp = useSearchParams();
   const [state, setState] = useState(null);
+  const [busy, setBusy] = useState(false);
   const submit = async (e) => {
     e.preventDefault();
+    setBusy(true);
     try {
-      await apiSend('/api/alerts', { body: { email, query }, auth: false });
-      setState({ ok: true, text: 'Alerte créée ! Vous serez prévenu par e-mail.' });
+      await apiSend('/api/alerts', { body: { query, label } });
+      setState({ ok: true, text: 'Alerte créée ! Vous recevrez une notification à chaque nouvelle annonce correspondante.' });
     } catch (err) {
       setState({ ok: false, text: err.message });
     }
+    setBusy(false);
   };
+  const next = encodeURIComponent(`${pathname}?${sp}`);
   return (
     <div className="modal-back" onClick={onClose}>
       <form className="modal" onClick={(e) => e.stopPropagation()} onSubmit={submit}>
         <h3>Créer une alerte</h3>
-        <p className="muted">Recevez les nouvelles annonces correspondant à votre recherche actuelle.</p>
-        <label className="label">E-mail</label>
-        <input className="input" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
-        {state && <div className={`msg ${state.ok ? 'ok' : 'err'}`}>{state.text}</div>}
+        <p className="muted">Soyez prévenu dès qu’une nouvelle annonce correspond à cette recherche :</p>
+        <p className="alert-sum"><b>{label}</b></p>
+        {!user && <p className="hint">Connectez-vous pour enregistrer vos alertes et les retrouver dans « Mon compte ».</p>}
+        {state && <div className={`msg ${state.ok ? 'ok' : 'err'}`} role="status">{state.text}</div>}
         <div style={{ display: 'flex', gap: 10, marginTop: 20 }}>
           <button type="button" className="btn btn-outline" onClick={onClose}>Fermer</button>
-          <button className="btn btn-yellow" type="submit">Créer l’alerte</button>
+          {user ? (
+            !state?.ok && <button className="btn btn-yellow" type="submit" disabled={busy}>{busy ? 'Création…' : 'Créer l’alerte'}</button>
+          ) : (
+            <Link href={`/connexion?next=${next}`} className="btn btn-yellow">Se connecter</Link>
+          )}
         </div>
+        {state?.ok && <p className="hint"><Link href="/mon-compte?tab=alertes">Gérer mes alertes</Link></p>}
       </form>
     </div>
   );

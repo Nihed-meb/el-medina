@@ -1875,3 +1875,70 @@ a.us-msg-mini:hover b, a.us-notif-mini:hover b { text-decoration: underline; }
   .section-head > .link-blue { flex-shrink: 0; white-space: nowrap; font-size: 14px; }
   .hs-card .go { font-size: 12.5px; white-space: nowrap; }
 }
+
+/* ===== Fonctions inspirées d'Ouedkniss / Leboncoin : options, vendu, WhatsApp, partage, boutique, alertes ===== */
+.st.sold { background: #eaf0fb; color: #1d4ed8; display: inline-flex; align-items: center; gap: 4px; }
+.opt-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.opt-chips i { font-style: normal; font-size: 11px; font-weight: 700; color: #0f6b3f; background: #e8f6ee; border-radius: 6px; padding: 2px 7px; }
+.ad-card.is-sold .media img { filter: grayscale(.7) brightness(.85); }
+.sold-ribbon { position: absolute; inset: auto 0 0 0; z-index: 2; background: rgba(11, 31, 77, .88); color: #fff; text-align: center; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; font-size: 12px; padding: 6px; }
+.sold-banner { display: flex; align-items: center; gap: 8px; background: #eaf0fb; color: #1d3f8f; border-radius: 12px; padding: 10px 14px; font-weight: 600; font-size: 14px; margin: 4px 0 10px; }
+.d-options { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 14px; }
+.d-options span { display: inline-flex; align-items: center; gap: 6px; background: #e8f6ee; color: #0f6b3f; font-weight: 700; font-size: 13.5px; border-radius: 999px; padding: 6px 12px; }
+.d-call { display: grid; grid-template-columns: 1fr auto; gap: 10px; }
+.btn-wa { background: #25d366; color: #fff; }
+.btn-wa:hover { background: #1ebe5b; color: #fff; }
+.share-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 14px; font-size: 14px; color: var(--muted); font-weight: 600; }
+.share-bar a, .share-bar button { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; border: 1.5px solid var(--line); background: #fff; color: var(--navy); cursor: pointer; transition: background .15s, color .15s; }
+.share-bar a:hover, .share-bar button:hover { background: var(--navy); color: #fff; border-color: var(--navy); }
+.share-bar .sh-wa { color: #1ebe5b; }
+.share-bar .sh-fb { color: #1877f2; }
+.share-bar em { font-style: normal; color: var(--green); font-size: 13px; }
+.alert-sum { background: var(--bg); border-radius: 12px; padding: 10px 14px; margin: 10px 0; }
+
+/* boutique vendeur */
+.vd-head { display: grid; grid-template-columns: auto 1fr auto; gap: 22px; align-items: center; padding: 24px 26px; margin-top: 14px; }
+.vd-av { position: relative; width: 84px; height: 84px; border-radius: 50%; background: var(--navy); color: var(--yellow); display: grid; place-items: center; font-size: 34px; font-weight: 800; }
+.vd-av img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+.vd-av i { position: absolute; right: 4px; bottom: 4px; width: 16px; height: 16px; border-radius: 50%; background: #b8c0d0; border: 3px solid #fff; }
+.vd-av i.on { background: var(--green); }
+.vd-id h1 { font-size: 26px; margin: 6px 0 6px; }
+.vd-meta { display: flex; flex-wrap: wrap; gap: 6px 16px; color: var(--muted); font-size: 14px; }
+.vd-meta span { display: inline-flex; align-items: center; gap: 5px; }
+.vd-meta .green { color: var(--green); font-weight: 600; }
+.vd-stats { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, auto); gap: 8px; }
+.vd-stats li { text-align: center; background: var(--bg); border-radius: 14px; padding: 12px 16px; min-width: 96px; }
+.vd-stats b { display: block; font-size: 22px; color: var(--navy); }
+.vd-stats span { display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; color: var(--muted); }
+.vd-star { color: #f5a400; }
+.vd-reviews { list-style: none; margin: 0; padding: 8px 22px; }
+.vd-reviews li { padding: 14px 0; border-top: 1px solid var(--line); }
+.vd-reviews li:first-child { border-top: 0; }
+.vd-reviews p { margin: 6px 0 0; color: #344054; }
+.vd-rate { color: #f5a400; letter-spacing: 1px; }
+.vd-rate span { color: #d5dbe7; }
+
+/* mes alertes */
+.us-alerts { list-style: none; margin: 0; padding: 6px 20px; }
+.us-alerts li { display: grid; grid-template-columns: auto 1fr auto auto; gap: 14px; align-items: center; padding: 14px 0; border-top: 1px solid var(--line); }
+.us-alerts li:first-child { border-top: 0; }
+.us-alerts .ic { width: 40px; height: 40px; border-radius: 12px; background: var(--yellow-100); color: #9a6b00; display: grid; place-items: center; }
+.us-alerts b { display: block; }
+.us-alerts small { color: var(--muted); }
+.icon-act:disabled { opacity: .4; cursor: not-allowed; }
+
+@media (max-width: 900px) {
+  .vd-head { grid-template-columns: auto 1fr; }
+  .vd-stats { grid-column: 1 / -1; grid-template-columns: repeat(4, 1fr); }
+  .vd-stats li { min-width: 0; padding: 10px 6px; }
+}
+@media (max-width: 560px) {
+  .vd-head { padding: 18px; gap: 14px; }
+  .vd-av { width: 64px; height: 64px; font-size: 26px; }
+  .vd-id h1 { font-size: 21px; }
+  .vd-stats b { font-size: 18px; }
+  .vd-stats span { font-size: 11px; }
+  .d-call { grid-template-columns: 1fr; }
+  .us-alerts li { grid-template-columns: auto 1fr auto; }
+  .us-alerts li .btn { display: none; }
+}

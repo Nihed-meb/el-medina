@@ -54,3 +54,19 @@ export function timeAgo(iso) {
 }
 
 export const accountLabel = (type) => (/pro/i.test(type || '') ? 'Professionnel' : 'Privé');
+
+/** Options d'une annonce (affichées en pastilles et proposées comme filtres). */
+export const OPTIONS = [
+  { key: 'livraison', label: 'Livraison possible', short: 'Livraison' },
+  { key: 'echange', label: 'Échange accepté', short: 'Échange' },
+  { key: 'negociable', label: 'Prix négociable', short: 'Négociable' },
+];
+/** Lien WhatsApp à partir d'un numéro algérien (05…, 06…, 07…, +213…). */
+export function waLink(phone, text = '') {
+  let d = String(phone || '').replace(/\D/g, '');
+  if (d.startsWith('00')) d = d.slice(2);
+  if (d.startsWith('0')) d = `213${d.slice(1)}`;
+  // WhatsApp : numéros mobiles algériens uniquement (05, 06, 07 → 2135…, 2136…, 2137…).
+  if (!/^213[567]\d{8}$/.test(d)) return null;
+  return `https://wa.me/${d}${text ? `?text=${encodeURIComponent(text)}` : ''}`;
+}

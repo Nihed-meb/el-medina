@@ -5,8 +5,7 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'rea
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import {
   ArrowLeft, Bell, BellOff, CheckCheck, CheckCircle2, ExternalLink, Heart, Inbox as InboxIcon, Mail, MailOpen, MessageSquare,
-  PartyPopper, Search, Send, ShieldAlert, Trash2, UserPlus, Wrench, XCircle, FileText, Info,
-} from 'lucide-react';
+  PartyPopper, Search, Send, ShieldAlert, Trash2, UserPlus, Wrench, XCircle, FileText, Info, BellRing } from 'lucide-react';
 import { useApp } from '@/components/AppProvider';
 import { apiSend } from '@/lib/api';
 import { imgSrc } from '@/lib/format';
@@ -243,6 +242,7 @@ const NT = {
   user: { icon: UserPlus, cls: 'blue' },
   contact: { icon: Mail, cls: 'blue' },
   system: { icon: Bell, cls: 'blue' },
+  alert: { icon: BellRing, cls: 'yellow' },
 };
 const group = (iso) => {
   const diff = (startOfDay(Date.now()) - startOfDay(iso)) / DAY;

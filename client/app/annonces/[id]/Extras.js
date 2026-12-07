@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { CheckCircle2, Flag, Star, Trash2, X, MapPin, ExternalLink } from 'lucide-react';
+import { CheckCircle2, Flag, Star, Trash2, X, MapPin, ExternalLink, Share2, Link2, Facebook } from 'lucide-react';
 import { useApp } from '@/components/AppProvider';
 import { apiGet, apiSend } from '@/lib/api';
 import { timeAgo } from '@/lib/format';
@@ -191,6 +191,37 @@ export function ReportModal({ annonce, onClose }) {
           </form>
         )}
       </div>
+    </div>
+  );
+}
+
+/** Logo WhatsApp (absent de lucide). */
+export function WhatsAppIcon({ size = 18 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path d="M12.04 2a9.9 9.9 0 0 0-8.5 14.98L2 22l5.17-1.5A9.9 9.9 0 1 0 12.04 2Zm0 18.1a8.2 8.2 0 0 1-4.18-1.15l-.3-.18-3.07.89.9-2.99-.2-.31a8.2 8.2 0 1 1 6.85 3.74Zm4.5-6.14c-.25-.12-1.46-.72-1.69-.8-.23-.08-.39-.12-.55.12-.17.25-.64.8-.78.97-.14.16-.29.18-.53.06a6.7 6.7 0 0 1-3.32-2.9c-.25-.43.25-.4.72-1.33.08-.16.04-.3-.02-.43-.06-.12-.55-1.33-.76-1.82-.2-.48-.4-.41-.55-.42h-.47a.9.9 0 0 0-.65.3 2.74 2.74 0 0 0-.86 2.04 4.76 4.76 0 0 0 1 2.53 10.9 10.9 0 0 0 4.17 3.68c1.55.67 2.16.73 2.94.61.47-.07 1.46-.6 1.67-1.18.2-.58.2-1.07.14-1.18-.06-.1-.22-.16-.47-.28Z" />
+    </svg>
+  );
+}
+
+/** Partager l'annonce : WhatsApp, Facebook, copier le lien (et partage natif du téléphone). */
+export function ShareBar({ title }) {
+  const [url, setUrl] = useState('');
+  const [copied, setCopied] = useState(false);
+  const [native, setNative] = useState(false);
+  useEffect(() => { setUrl(window.location.href.split('#')[0]); setNative(typeof navigator.share === 'function'); }, []);
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(url); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch { /* presse-papiers refusé */ }
+  };
+  const enc = encodeURIComponent;
+  return (
+    <div className="share-bar" aria-label="Partager l’annonce">
+      <span>Partager :</span>
+      <a href={`https://wa.me/?text=${enc(`${title} ${url}`)}`} target="_blank" rel="noopener noreferrer" className="sh-wa" aria-label="Partager sur WhatsApp"><WhatsAppIcon size={17} /></a>
+      <a href={`https://www.facebook.com/sharer/sharer.php?u=${enc(url)}`} target="_blank" rel="noopener noreferrer" className="sh-fb" aria-label="Partager sur Facebook"><Facebook size={17} /></a>
+      <button type="button" onClick={copy} aria-label="Copier le lien">{copied ? <CheckCircle2 size={17} /> : <Link2 size={17} />}</button>
+      {native && <button type="button" onClick={() => navigator.share({ title, url }).catch(() => {})} aria-label="Plus d’options de partage"><Share2 size={17} /></button>}
+      {copied && <em role="status">Lien copié</em>}
     </div>
   );
 }

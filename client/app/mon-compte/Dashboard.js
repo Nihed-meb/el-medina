@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import {
   LayoutDashboard, FileText, Wrench, Heart, MessageSquare, UserCog, Lock, LogOut, Plus, Eye, Clock, CheckCircle2,
-  XCircle, Pencil, Trash2, ExternalLink, Mail, ShieldCheck, ArrowRight, Sparkles, Bell,
+  XCircle, Pencil, Trash2, ExternalLink, Mail, ShieldCheck, ArrowRight, Sparkles, Bell, BellRing, ArrowUpCircle, BadgeCheck, RotateCcw, Search,
 } from 'lucide-react';
 import { useApp } from '@/components/AppProvider';
 import AnnonceCard from '@/components/AnnonceCard';
@@ -71,6 +71,7 @@ export default function Dashboard() {
     ['annonces', 'Mes annonces', FileText, s.annonces.total],
     ['services', 'Mes services', Wrench, s.services.total],
     ['favoris', 'Mes favoris', Heart, data.favoris.length],
+    ['alertes', 'Mes alertes', BellRing],
     ['messages', 'Messagerie', MessageSquare, inbox.messages, true],
     ['notifications', 'Notifications', Bell, inbox.notifications, true],
     ['profil', 'Mon profil', UserCog],
@@ -108,6 +109,7 @@ export default function Dashboard() {
           {tab === 'annonces' && <MyAnnonces {...props} />}
           {tab === 'services' && <MyServices {...props} />}
           {tab === 'favoris' && <Favorites {...props} />}
+          {tab === 'alertes' && <MyAlerts />}
           {tab === 'messages' && <Messages />}
           {tab === 'notifications' && <Notifications />}
           {tab === 'profil' && <Profile user={user} onSaved={() => { refresh(); load(); }} />}
@@ -154,7 +156,7 @@ function Overview({ data, go, user }) {
                       <td style={{ width: 76 }}><img className="thumb" src={imgSrc(a.images?.[0])} alt="" /></td>
                       <td><div className="t">{a.title}</div><div className="m">{priceParts(a).main} · {fmtDate(a.createdAt)}</div></td>
                       <td><span className="us-views"><Eye size={14} /> {nf(a.views)}</span></td>
-                      <td><Status s={a.status} /></td>
+                      <td>{a.sold ? <span className="st sold"><BadgeCheck size={13} /> Vendu</span> : <Status s={a.status} />}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -210,6 +212,10 @@ function MyAnnonces({ data, load }) {
     if (!confirm(`Supprimer définitivement l’annonce « ${a.title} » ?`)) return;
     try { await apiSend(`/api/annonces/${a.id}`, { method: 'DELETE' }); load(); } catch (e) { alert(e.message); }
   };
+  const act = async (a, path, body) => {
+    try { await apiSend(`/api/annonces/${a.id}/${path}`, { body }); load(); } catch (e) { alert(e.message); }
+  };
+  const canBump = (a) => new Date(a.nextBump).getTime() <= Date.now();
   const s = data.stats.annonces;
   return (
     <>
@@ -232,10 +238,18 @@ function MyAnnonces({ data, load }) {
                     <td><div className="us-cell"><img className="thumb" src={imgSrc(a.images?.[0])} alt="" /><div><div className="t">{a.title}</div><div className="m">{a.categoryName} · {a.city || a.wilaya} · {fmtDate(a.createdAt)}</div></div></div></td>
                     <td><b>{priceParts(a).main}</b></td>
                     <td><span className="us-views"><Eye size={14} /> {nf(a.views)}</span> <span className="us-views"><Heart size={14} /> {a.favCount}</span></td>
-                    <td><Status s={a.status} /></td>
+                    <td>{a.sold ? <span className="st sold"><BadgeCheck size={13} /> Vendu</span> : <Status s={a.status} />}</td>
                     <td>
                       <div className="us-actions">
                         {a.status === 'online' && <Link href={`/annonces/${a.id}`} className="icon-act" title="Voir l’annonce" aria-label={`Voir ${a.title}`}><ExternalLink size={16} /></Link>}
+                        {a.status === 'online' && !a.sold && (
+                          <button type="button" className="icon-act" disabled={!canBump(a)} onClick={() => act(a, 'bump')}
+                            title={canBump(a) ? 'Remonter en tête des annonces (gratuit, 1 fois / 7 jours)' : `Remontée possible le ${new Date(a.nextBump).toLocaleDateString('fr-FR')}`} aria-label={`Remonter ${a.title}`}><ArrowUpCircle size={16} /></button>
+                        )}
+                        {a.status === 'online' && (
+                          <button type="button" className="icon-act" onClick={() => act(a, 'sold', { sold: !a.sold })}
+                            title={a.sold ? 'Remettre en vente' : 'Marquer comme vendu'} aria-label={a.sold ? `Remettre en vente ${a.title}` : `Marquer vendu ${a.title}`}>{a.sold ? <RotateCcw size={16} /> : <BadgeCheck size={16} />}</button>
+                        )}
                         <Link href={`/publier?edit=${a.id}`} className="icon-act" title="Modifier" aria-label={`Modifier ${a.title}`}><Pencil size={16} /></Link>
                         <button type="button" className="icon-act danger" title="Supprimer" aria-label={`Supprimer ${a.title}`} onClick={() => remove(a)}><Trash2 size={16} /></button>
                       </div>
@@ -248,6 +262,40 @@ function MyAnnonces({ data, load }) {
         </div>
       ) : (
         <Empty icon={FileText} title={filter ? 'Aucune annonce avec ce statut' : 'Aucune annonce pour le moment'} text="Publiez votre première annonce gratuitement : elle sera en ligne en 2 minutes." action={<Link href="/publier" className="btn btn-yellow">Déposer une annonce</Link>} />
+      )}
+    </>
+  );
+}
+
+/* ---------- mes alertes ---------- */
+function MyAlerts() {
+  const [list, setList] = useState(null);
+  const [error, setError] = useState('');
+  const load = useCallback(() => apiSend('/api/me/alerts', { method: 'GET' }).then(setList).catch((e) => setError(e.message)), []);
+  useEffect(() => { load(); }, [load]);
+  const remove = async (x) => {
+    if (!confirm(`Supprimer l’alerte « ${x.label} » ?`)) return;
+    try { await apiSend(`/api/me/alerts/${x.id}`, { method: 'DELETE' }); load(); } catch (e) { alert(e.message); }
+  };
+  if (!list) return <div className="card empty">{error || 'Chargement…'}</div>;
+  return (
+    <>
+      <Head title="Mes alertes" sub="Une notification vous prévient dès qu’une nouvelle annonce correspond à votre recherche">
+        <Link href="/annonces" className="hd-publish"><Search size={18} strokeWidth={3} /> Nouvelle recherche</Link>
+      </Head>
+      {list.length ? (
+        <ul className="card us-alerts">
+          {list.map((x) => (
+            <li key={x.id}>
+              <span className="ic"><BellRing size={18} /></span>
+              <div><b>{x.label}</b><small>Créée le {fmtDate(x.createdAt)} · {x.count} annonce{x.count > 1 ? 's' : ''} en ligne</small></div>
+              <Link href={`/annonces?${new URLSearchParams(x.query)}`} className="btn btn-outline btn-sm">Voir</Link>
+              <button type="button" className="icon-act danger" title="Supprimer" aria-label={`Supprimer l’alerte ${x.label}`} onClick={() => remove(x)}><Trash2 size={16} /></button>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <Empty icon={BellRing} title="Aucune alerte" text="Lancez une recherche dans les annonces puis cliquez sur « Créer une alerte » pour être prévenu des nouveautés." action={<Link href="/annonces" className="btn btn-yellow">Rechercher des annonces</Link>} />
       )}
     </>
   );

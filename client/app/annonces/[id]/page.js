@@ -4,6 +4,7 @@ import { apiGet } from '@/lib/api';
 import { imgSrc, priceParts } from '@/lib/format';
 import AnnonceDetail from './AnnonceDetail';
 import AgenciesSection from '@/components/AgenciesSection';
+import RecentlyViewed from '@/components/RecentlyViewed';
 
 async function load(id) {
   return apiGet(`/api/annonces/${id}`, { fallback: null });
@@ -49,6 +50,8 @@ export default async function AnnoncePage({ params }) {
           </section>
         )}
       </div>
+      <div style={{ height: 28 }} />
+      <RecentlyViewed exclude={a.id} />
       <AgenciesSection />
     </>
   );
