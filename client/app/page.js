@@ -63,7 +63,7 @@ export default async function HomePage() {
         <div className="container">
           <div className="section-head">
             <h2 className="section-title">Annonces récentes <span className="count">({recent.total})</span></h2>
-            <Link href="/annonces" className="btn btn-outline btn-sm">Voir toutes les annonces <ArrowRight size={15} /></Link>
+            <Link href="/annonces" className="btn btn-outline btn-sm"><span className="only-lg">Voir toutes les annonces</span><span className="only-sm">Tout voir</span> <ArrowRight size={15} /></Link>
           </div>
           {recent.items.length ? (
             <Slider className="grid-5" label="Annonces récentes">
@@ -127,7 +127,7 @@ export default async function HomePage() {
           <div className="container">
             <div className="section-head">
               <h2 className="section-title">Services & professionnels</h2>
-              <Link href="/services" className="btn btn-outline btn-sm">Voir l’annuaire <ArrowRight size={15} /></Link>
+              <Link href="/services" className="btn btn-outline btn-sm"><span className="only-lg">Voir l’annuaire</span><span className="only-sm">Tout voir</span> <ArrowRight size={15} /></Link>
             </div>
             <Slider className="hs-grid" variant="half" label="Services">
               {types.map((t) => (

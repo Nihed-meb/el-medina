@@ -1795,3 +1795,83 @@ a.us-msg-mini:hover b, a.us-notif-mini:hover b { text-decoration: underline; }
 }
 .detail-more.solo { grid-template-columns: 1fr; }
 .ad-card .media .tag.tag-feat { top: auto; bottom: 10px; height: auto; }
+
+/* ===== Accueil sur téléphone : compact et clair, comme sur ordinateur ===== */
+.only-sm { display: none; }
+@media (max-width: 780px) {
+  .only-sm { display: inline; }
+  .only-lg { display: none; }
+  .section { padding: 28px 0; }
+  .section-head { flex-wrap: nowrap; margin-bottom: 14px; gap: 10px; }
+  .section-title { font-size: 20px; padding-left: 14px; gap: 6px; }
+  .section-title::before { width: 4px; }
+  .section-title .count { font-size: 14px; }
+  .section-head .btn-sm { flex-shrink: 0; border: 0; background: none; padding: 0; height: auto; color: var(--blue); font-size: 14px; font-weight: 700; box-shadow: none; }
+
+  /* hero plus court */
+  .hero { padding-top: 22px; }
+  .hero .grid { gap: 18px; }
+  .hero h1 { font-size: 44px; }
+  .hero h2 { font-size: 22px; margin-top: 10px; }
+  .hero h2 .hl::after { height: 3px; bottom: -4px; }
+  .hero .sub { font-size: 15px; margin-top: 14px; gap: 8px; }
+  .hero .sub svg { width: 18px; height: 18px; flex: none; }
+  .hero-photo { padding: 0 10px 10px 0; }
+  .hero-photo::after { inset: 10px 0 0 10px; border-width: 2px; border-radius: 16px; }
+  .hero-photo img { border-radius: 16px; }
+  .hero-search-wrap { margin-top: 22px; }
+
+  /* recherche : mot-clé en haut, catégorie + wilaya côte à côte, bouton */
+  .search-bar.modern { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 10px; border-radius: 20px; position: relative; }
+  .search-bar.modern .grow { order: -1; grid-column: 1 / -1; }
+  .search-bar.modern .btn { grid-column: 1 / -1; height: 50px; margin-top: 0; font-size: 16px; }
+  .search-bar.modern .field { height: 50px; padding: 0 16px; }
+  .search-bar.modern .sel { width: auto; min-width: 0; }
+  .search-bar.modern .dd { position: static; }
+  .search-bar.modern .dd-trigger { height: 54px; padding: 0 8px 0 6px; gap: 8px; border-radius: 16px; }
+  .search-bar.modern .dd-ic { width: 32px; height: 32px; }
+  .search-bar.modern .dd-ic svg { width: 16px; height: 16px; }
+  .search-bar.modern .dd-text small { font-size: 10px; }
+  .search-bar.modern .dd-text span { font-size: 13.5px; }
+  .search-bar.modern .dd-panel { left: 0; right: 0; width: auto; max-width: none; }
+
+  /* annonces : deux cartes visibles, comme une grille */
+  .slider-track.grid-5 { gap: 10px; }
+  .slider-track.grid-5 > * { flex-basis: calc(50% - 5px); max-width: none; }
+  .slider-track.grid-5 .ad-card .body { padding: 10px 10px 12px; gap: 3px; }
+  .slider-track.grid-5 .ad-card .cat { font-size: 11.5px; }
+  .slider-track.grid-5 .ad-card .title { font-size: 14px; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .slider-track.grid-5 .ad-card .price { font-size: 16px; gap: 4px; }
+  .slider-track.grid-5 .ad-card .price small { font-size: 11px; }
+  .slider-track.grid-5 .ad-card .loc { font-size: 12px; }
+  .slider-track.grid-5 .ad-card .ad-meta { font-size: 11px; }
+  .slider-track.grid-5 .ad-card .ad-meta span:last-child { display: none; }
+  .slider-track.grid-5 .ad-card .cta { padding-top: 8px; }
+  .slider-track.grid-5 .ad-card .cta .btn { height: 38px; font-size: 13.5px; padding: 0 10px; }
+  .slider-track.grid-5 .fav-btn { width: 32px; height: 32px; top: 8px; right: 8px; }
+  .slider-track.grid-5 .fav-btn svg { width: 16px; height: 16px; }
+  .slider-track.grid-5 .ad-card .media .tag { top: 8px; left: 8px; font-size: 11px; padding: 3px 8px; }
+  .slider-track.grid-5 .ad-card .media .tag.tag-feat { top: auto; bottom: 8px; }
+  .slider-track.grid-5 .ad-card .media .ph-count { display: none; }
+
+  /* chiffres clés en 2 × 2 */
+  .stats-bar { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 12px; padding: 16px; justify-items: start; }
+  .stats-bar .s { gap: 8px; }
+  .stats-bar .s svg { width: 22px; height: 22px; flex: none; color: var(--blue); }
+  .stats-bar .s b { font-size: 17px; }
+  .stats-bar .s span { font-size: 12px; }
+  .stats-bar .s.big { font-size: 13px; line-height: 1.3; }
+
+  /* catégories en vedette et services plus serrés */
+  .hc-card { padding: 14px 16px; }
+  .hc-head img, .hc-head .cat-ic { width: 44px; height: 44px; }
+  .hc-head b { font-size: 16px; }
+  .hc-card li a { padding: 7px 0; font-size: 14px; }
+}
+@media (max-width: 780px) {
+  .section-title { font-size: 19px; white-space: nowrap; min-width: 0; }
+  .section-head > div { min-width: 0; }
+  .section-head .h2 { font-size: 22px; line-height: 1.2; }
+  .section-head > .link-blue { flex-shrink: 0; white-space: nowrap; font-size: 14px; }
+  .hs-card .go { font-size: 12.5px; white-space: nowrap; }
+}

@@ -30,7 +30,7 @@ export default async function AgenciesSection() {
             <span className="eyebrow">Professionnels</span>
             <h2 className="h2">Nos agences et partenaires</h2>
           </div>
-          <Link href="/agences" className="link-blue">Voir toutes les agences <ArrowRight size={15} /></Link>
+          <Link href="/agences" className="link-blue"><span className="only-lg">Voir toutes les agences</span><span className="only-sm">Tout voir</span> <ArrowRight size={15} /></Link>
         </div>
         <Slider className="grid-4" label="Agences et partenaires">
           {agences.slice(0, 4).map((ag) => <AgencyCard key={ag.id} ag={ag} />)}
