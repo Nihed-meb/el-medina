@@ -157,7 +157,7 @@ export default function AnnonceDetail({ a }) {
 
       <div className={`detail-more ${a.featuredList?.length ? '' : 'solo'}`}>
         <div>
-          <MapBox coords={a.coords} city={a.city} wilaya={a.wilaya} />
+          <MapBox coords={a.coords} city={a.city} wilaya={a.wilaya} precise={a.preciseLocation} />
           <Reviews annonceId={a.id} ownerId={a.ownerId} />
         </div>
         {a.featuredList?.length > 0 && (

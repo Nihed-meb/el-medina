@@ -19,10 +19,10 @@ export function Stars({ value = 0, size = 16 }) {
 }
 
 /** Carte OpenStreetMap centrée sur la wilaya (pas de clé ni de script tiers). */
-export function MapBox({ coords, city, wilaya }) {
+export function MapBox({ coords, city, wilaya, precise = false }) {
   if (!coords) return null;
   const [lat, lon] = coords;
-  const d = 0.12;
+  const d = precise ? 0.03 : 0.12;
   const bbox = [lon - d, lat - d * 0.7, lon + d, lat + d * 0.7].map((n) => n.toFixed(4)).join('%2C');
   const src = `https://www.openstreetmap.org/export/embed.html?bbox=${bbox}&layer=mapnik&marker=${lat}%2C${lon}`;
   const link = `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=12/${lat}/${lon}`;
@@ -32,7 +32,7 @@ export function MapBox({ coords, city, wilaya }) {
         <h2><MapPin size={20} /> Emplacement</h2>
         <a href={link} target="_blank" rel="noopener noreferrer">Voir la carte <ExternalLink size={14} /></a>
       </div>
-      <p className="muted">{city}{wilaya && wilaya !== city ? `, ${wilaya}` : ''} · position approximative (wilaya)</p>
+      <p className="muted">{city}{wilaya && wilaya !== city ? `, ${wilaya}` : ''}{precise ? '' : ' · position approximative (wilaya)'}</p>
       <iframe title={`Carte : ${city}`} src={src} loading="lazy" referrerPolicy="no-referrer" />
     </div>
   );

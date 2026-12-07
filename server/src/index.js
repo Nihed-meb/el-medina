@@ -200,8 +200,9 @@ app.get('/api/annonces/:id', (req, res) => {
   const similar = others.filter((x) => x.category === a.category)
     .sort((x, y) => (x.sub === a.sub ? 0 : 1) - (y.sub === a.sub ? 0 : 1) || y.createdAt.localeCompare(x.createdAt)).slice(0, 6).map(withMeta);
   const featuredList = others.filter(isFeatured).sort((x, y) => (x.category === a.category ? 0 : 1) - (y.category === a.category ? 0 : 1)).slice(0, 3).map(withMeta);
-  const coords = WILAYA_COORDS[a.wilaya] || null;
-  res.json({ ...withMeta(a), seller: sellerOf(a), similar, featuredList, coords, fields: fieldsOf(a.category), rating: annonceRating(a.id) });
+  // Position exacte si connue (annonces importées), sinon chef-lieu de la wilaya.
+  const coords = a.geo?.lat ? [a.geo.lat, a.geo.lng] : WILAYA_COORDS[a.wilaya] || null;
+  res.json({ ...withMeta(a), seller: sellerOf(a), similar, featuredList, coords, preciseLocation: !!a.geo?.lat, fields: fieldsOf(a.category), rating: annonceRating(a.id) });
 });
 
 app.get('/api/annonces/:id/phone', (req, res) => {
