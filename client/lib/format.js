@@ -1,3 +1,5 @@
+import { translate, localeOf, numLocale } from './i18n';
+
 export const SITE = {
   // Coordonnées affichées sur le site : laisser vide pour masquer la ligne.
   phone: '',
@@ -11,20 +13,23 @@ export const SITE = {
   },
 };
 
-export function formatDA(n) {
-  return new Intl.NumberFormat('fr-FR').format(n).replace(/ | /g, ' ') + ' DA';
+const CUR = { fr: 'DA', en: 'DZD', ar: 'دج' };
+const MIL = { fr: 'millions', en: 'million', ar: 'مليون' };
+
+export function formatDA(n, lang = 'fr') {
+  return new Intl.NumberFormat(numLocale(lang)).format(n).replace(/ | /g, ' ') + ' ' + CUR[lang];
 }
 
 // 1 million (centime) = 10 000 DA
-export function millions(n) {
+export function millions(n, lang = 'fr') {
   const m = n / 10000;
-  return new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 }).format(m) + ' millions';
+  return new Intl.NumberFormat(numLocale(lang), { maximumFractionDigits: 1 }).format(m) + ' ' + MIL[lang];
 }
 
-export function priceParts(a) {
-  if (a.price == null) return { main: a.priceLabel || 'Prix à discuter', sub: null };
-  if (a.pricePeriod) return { main: formatDA(a.price), sub: a.pricePeriod };
-  return { main: formatDA(a.price), sub: a.price >= 100000 ? millions(a.price) : null };
+export function priceParts(a, lang = 'fr') {
+  if (a.price == null) return { main: translate(lang, a.priceLabel || 'Prix à discuter'), sub: null };
+  if (a.pricePeriod) return { main: formatDA(a.price, lang), sub: translate(lang, a.pricePeriod) };
+  return { main: formatDA(a.price, lang), sub: a.price >= 100000 ? millions(a.price, lang) : null };
 }
 
 export const DEAL_LABEL = { vente: 'À vendre', location: 'À louer', emploi: 'Emploi', service: 'Service' };
@@ -40,20 +45,26 @@ export function imgSrc(src) {
   return src || '/images/placeholder.svg';
 }
 
-/** « il y a 3 j », « il y a 2 ans »… (dates de publication, dernière connexion). */
-export function timeAgo(iso) {
+/** « il y a 3 jours », « 3 days ago », « منذ 3 أيام »… (dates de publication, dernière connexion). */
+export function timeAgo(iso, lang = 'fr') {
   if (!iso) return '';
   const s = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
-  const n = (v, one, many) => `il y a ${v} ${v > 1 ? many : one}`;
-  if (s < 60) return 'à l’instant';
-  if (s < 3600) return n(Math.floor(s / 60), 'minute', 'minutes');
-  if (s < 86400) return n(Math.floor(s / 3600), 'heure', 'heures');
-  if (s < 30 * 86400) return n(Math.floor(s / 86400), 'jour', 'jours');
-  if (s < 365 * 86400) return `il y a ${Math.floor(s / (30 * 86400))} mois`;
-  return n(Math.floor(s / (365 * 86400)), 'an', 'ans');
+  if (s < 60) return translate(lang, 'à l’instant');
+  const units = [[365 * 86400, 'year'], [30 * 86400, 'month'], [86400, 'day'], [3600, 'hour'], [60, 'minute']];
+  const [sec, unit] = units.find(([v]) => s >= v);
+  const v = Math.floor(s / sec);
+  if (lang === 'fr') {
+    const fr = { year: ['an', 'ans'], month: ['mois', 'mois'], day: ['jour', 'jours'], hour: ['heure', 'heures'], minute: ['minute', 'minutes'] }[unit];
+    return `il y a ${v} ${v > 1 ? fr[1] : fr[0]}`;
+  }
+  return new Intl.RelativeTimeFormat(localeOf(lang), { numeric: 'always' }).format(-v, unit);
 }
 
-export const accountLabel = (type) => (/pro/i.test(type || '') ? 'Professionnel' : 'Privé');
+/** Date lisible dans la langue choisie : « 7 décembre 2026 », « 7 December 2026 », « 7 ديسمبر 2026 ». */
+export const fmtDate = (iso, lang = 'fr', opts = { day: 'numeric', month: 'long', year: 'numeric' }) => new Date(iso).toLocaleDateString(localeOf(lang), opts);
+export const fmtNum = (n, lang = 'fr') => Number(n || 0).toLocaleString(numLocale(lang));
+
+export const accountLabel = (type, lang = 'fr') => translate(lang, /pro/i.test(type || '') ? 'Professionnel' : 'Privé');
 
 /** Options d'une annonce (affichées en pastilles et proposées comme filtres). */
 export const OPTIONS = [

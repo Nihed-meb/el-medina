@@ -10,6 +10,7 @@ import { useApp } from './AppProvider';
 import { CatIcon } from './Icons';
 import { CATEGORIES } from '@/lib/constants';
 import { SITE } from '@/lib/format';
+import { LANGS } from '@/lib/i18n';
 
 export default function Header() {
   const pathname = usePathname();
@@ -36,29 +37,32 @@ export default function Header() {
   if (pathname.startsWith('/admin')) return null;
 
   const links = [
-    { href: '/', label: t('home') },
-    { href: '/annonces', label: t('ads') },
-    { href: '/services', label: t('services') },
-    { href: '/a-propos', label: t('about') },
-    { href: '/contact', label: t('contact') },
+    { href: '/', label: t('Accueil') },
+    { href: '/annonces', label: t('Annonces') },
+    { href: '/services', label: t('Services') },
+    { href: '/a-propos', label: t('À propos') },
+    { href: '/contact', label: t('Contact') },
   ];
   const isActive = (href) => (href === '/' ? pathname === '/' : pathname.startsWith(href));
   const current = (href) => (isActive(href) ? 'page' : undefined);
 
   return (
     <>
-      <a href="#contenu" className="skip-link">Aller au contenu</a>
+      <a href="#contenu" className="skip-link">{t('Aller au contenu')}</a>
       <div className="topbar">
         <div className="container">
           <div className="left">
-            <span className="item"><MapPin size={14} aria-hidden="true" /> {t('everywhere')}</span>
-            <span className="item hide-sm"><Check size={14} aria-hidden="true" /> {t('free')}</span>
+            <span className="item"><MapPin size={14} aria-hidden="true" /> {t('Partout en Algérie · toutes les wilayas')}</span>
+            <span className="item hide-sm"><Check size={14} aria-hidden="true" /> {t('Publication 100 % gratuite')}</span>
           </div>
           <div className="right">
             {SITE.phone && <a className="item hide-sm" href={`tel:${SITE.phone}`}><Phone size={14} aria-hidden="true" /> {SITE.phone}</a>}
-            <div className="langs" role="group" aria-label="Langue">
-              <button className={lang === 'fr' ? 'active' : ''} aria-pressed={lang === 'fr'} onClick={() => setLang('fr')} lang="fr">FR</button>
-              <button className={lang === 'ar' ? 'active' : ''} aria-pressed={lang === 'ar'} onClick={() => setLang('ar')} lang="ar">العربية</button>
+            <div className="langs" role="group" aria-label={t('Langue')}>
+              {LANGS.map((l) => (
+                <button key={l.code} type="button" className={lang === l.code ? 'active' : ''} aria-pressed={lang === l.code} onClick={() => setLang(l.code)} lang={l.code} title={l.name}>
+                  {l.code === 'ar' ? l.name : l.short}
+                </button>
+              ))}
             </div>
           </div>
         </div>
@@ -66,26 +70,26 @@ export default function Header() {
 
       <header className={`site-header ${scrolled ? 'scrolled' : ''}`}>
         <div className="container">
-          <Logo tagline={t("tagline")} />
+          <Logo tagline={t('Achetez · Vendez · Trouvez')} homeLabel={t('El Medina — accueil')} />
 
-          <nav className="main-nav" aria-label="Navigation principale">
+          <nav className="main-nav" aria-label={t('Navigation principale')}>
             <ul>
               {links.map(({ href, label }) => (
                 <li key={href}><Link href={href} aria-current={current(href)}>{label}</Link></li>
               ))}
               <li className="nav-dd" ref={ddRef}>
                 <button ref={ddBtn} type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-haspopup="true" aria-controls="menu-categories">
-                  {t('categories')} <ChevronDown size={15} aria-hidden="true" className="chev" />
+                  {t('Catégories')} <ChevronDown size={15} aria-hidden="true" className="chev" />
                 </button>
                 {open && (
                   <div className="nav-dd-panel" id="menu-categories">
                     {CATEGORIES.map((c) => (
                       <Link key={c.slug} href={c.slug === 'services' ? '/services' : `/annonces?category=${c.slug}`}>
                         <span className={`ic ${c.warm ? 'warm' : ''}`}><CatIcon name={c.icon} /></span>
-                        {c.name}
+                        {t(c.name)}
                       </Link>
                     ))}
-                    <Link href="/annonces" className="all">Toutes les annonces →</Link>
+                    <Link href="/annonces" className="all">{t('Toutes les annonces')} {lang === 'ar' ? '←' : '→'}</Link>
                   </div>
                 )}
               </li>
@@ -94,48 +98,48 @@ export default function Header() {
 
           <div className="hd-actions">
             {user?.role === 'admin' && (
-              <Link href="/admin" className="hd-icon" aria-label="Espace admin" title="Espace admin"><ShieldCheck size={20} /></Link>
+              <Link href="/admin" className="hd-icon" aria-label={t('Espace admin')} title={t('Espace admin')}><ShieldCheck size={20} /></Link>
             )}
-            <Link href={user ? '/mon-compte?tab=favoris' : '/connexion'} className="hd-icon" aria-label={`${t('favorites')}${favorites.length ? ` (${favorites.length})` : ''}`} title={t('favorites')}>
+            <Link href={user ? '/mon-compte?tab=favoris' : '/connexion'} className="hd-icon" aria-label={`${t('Favoris')}${favorites.length ? ` (${favorites.length})` : ''}`} title={t('Favoris')}>
               <Heart size={20} />
               {favorites.length > 0 && <span className="count" aria-hidden="true">{favorites.length}</span>}
             </Link>
             {user && <NotifBell />}
             <Link href={user ? '/mon-compte' : '/connexion'} className="hd-login">
               <User size={18} aria-hidden="true" />
-              <span className="txt">{user ? user.name : t('login')}</span>
+              <span className="txt">{user ? user.name : t('Se connecter')}</span>
             </Link>
             <Link href="/publier" className="hd-publish">
               <Plus size={18} strokeWidth={3} aria-hidden="true" />
-              <span className="txt">{t('publish')}</span>
+              <span className="txt">{t('Publier une annonce')}</span>
             </Link>
-            <button type="button" className="hd-icon hd-burger" onClick={() => setMobile((m) => !m)} aria-expanded={mobile} aria-controls="menu-mobile" aria-label={mobile ? 'Fermer le menu' : 'Ouvrir le menu'}>
+            <button type="button" className="hd-icon hd-burger" onClick={() => setMobile((m) => !m)} aria-expanded={mobile} aria-controls="menu-mobile" aria-label={mobile ? t('Fermer le menu') : t('Ouvrir le menu')}>
               {mobile ? <X size={22} /> : <Menu size={22} />}
             </button>
           </div>
         </div>
 
         {mobile && (
-          <nav className="hd-mobile" id="menu-mobile" aria-label="Menu mobile">
+          <nav className="hd-mobile" id="menu-mobile" aria-label={t('Menu mobile')}>
             {user && (
               <div className="hd-mobile-account">
-                <Link href="/mon-compte"><User size={20} aria-hidden="true" /> Mon espace</Link>
-                <Link href="/mon-compte?tab=messages"><MessageSquare size={20} aria-hidden="true" /> Messagerie{inbox.messages > 0 && <span className="n">{inbox.messages}</span>}</Link>
-                <Link href="/mon-compte?tab=notifications"><Bell size={20} aria-hidden="true" /> Notifications{inbox.notifications > 0 && <span className="n">{inbox.notifications}</span>}</Link>
+                <Link href="/mon-compte"><User size={20} aria-hidden="true" /> {t('Mon espace')}</Link>
+                <Link href="/mon-compte?tab=messages"><MessageSquare size={20} aria-hidden="true" /> {t('Messagerie')}{inbox.messages > 0 && <span className="n">{inbox.messages}</span>}</Link>
+                <Link href="/mon-compte?tab=notifications"><Bell size={20} aria-hidden="true" /> {t('Notifications')}{inbox.notifications > 0 && <span className="n">{inbox.notifications}</span>}</Link>
               </div>
             )}
             {links.map(({ href, label }) => (
               <Link key={href} href={href} aria-current={current(href)}>{label}</Link>
             ))}
-            <span className="hd-mobile-title">{t('categories')}</span>
+            <span className="hd-mobile-title">{t('Catégories')}</span>
             <div className="hd-mobile-cats">
               {CATEGORIES.map((c) => (
                 <Link key={c.slug} href={c.slug === 'services' ? '/services' : `/annonces?category=${c.slug}`}>
-                  <CatIcon name={c.icon} /> {c.name}
+                  <CatIcon name={c.icon} /> {t(c.name)}
                 </Link>
               ))}
             </div>
-            <Link href="/publier" className="hd-publish block"><Plus size={18} strokeWidth={3} aria-hidden="true" /> {t('publish')}</Link>
+            <Link href="/publier" className="hd-publish block"><Plus size={18} strokeWidth={3} aria-hidden="true" /> {t('Publier une annonce')}</Link>
           </nav>
         )}
       </header>

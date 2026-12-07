@@ -6,9 +6,11 @@ import { apiGet } from '@/lib/api';
 import { viewedIds } from '@/lib/recent';
 import AnnonceCard from './AnnonceCard';
 import Slider from './Slider';
+import { useApp } from './AppProvider';
 
 /** « Vus récemment » : les dernières annonces consultées sur cet appareil. */
 export default function RecentlyViewed({ exclude }) {
+  const { t } = useApp();
   const [items, setItems] = useState([]);
   useEffect(() => {
     const ids = viewedIds().filter((id) => id !== exclude);
@@ -21,7 +23,7 @@ export default function RecentlyViewed({ exclude }) {
     <section className="section" style={{ paddingTop: 0 }}>
       <div className="container">
         <div className="section-head">
-          <h2 className="section-title"><History size={22} style={{ alignSelf: 'center' }} /> Vus récemment</h2>
+          <h2 className="section-title"><History size={22} style={{ alignSelf: 'center' }} /> {t('Vus récemment')}</h2>
         </div>
         <Slider className="grid-5" label="Vus récemment">
           {items.slice(0, 10).map((a) => <AnnonceCard key={a.id} a={a} />)}

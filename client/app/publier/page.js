@@ -1,8 +1,12 @@
+import { getT } from '@/lib/i18n-server';
 import { Suspense } from 'react';
 import { apiGet } from '@/lib/api';
 import PublishWizard from './PublishWizard';
 
-export const metadata = { title: 'Déposer une annonce' };
+export async function generateMetadata() {
+  const t = await getT();
+  return { title: t('Déposer une annonce') };
+}
 
 export default async function PublierPage() {
   const [wilayas, categories] = await Promise.all([
@@ -10,7 +14,7 @@ export default async function PublierPage() {
     apiGet('/api/categories', { fallback: [] }),
   ]);
   return (
-    <Suspense fallback={<div className="container empty">Chargement…</div>}>
+    <Suspense fallback={<div className="container empty">…</div>}>
       <PublishWizard wilayas={wilayas} categories={categories} />
     </Suspense>
   );

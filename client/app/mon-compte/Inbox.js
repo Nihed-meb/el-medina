@@ -8,12 +8,14 @@ import {
   PartyPopper, Search, Send, ShieldAlert, Trash2, UserPlus, Wrench, XCircle, FileText, Info, BellRing } from 'lucide-react';
 import { useApp } from '@/components/AppProvider';
 import { apiSend } from '@/lib/api';
-import { imgSrc } from '@/lib/format';
+import { imgSrc, timeAgo } from '@/lib/format';
+import { localeOf, translate } from '@/lib/i18n';
 
 /* ---------- dates ---------- */
 const DAY = 86400000;
 const startOfDay = (d) => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x.getTime(); };
-export function ago(iso) {
+export function ago(iso, lang = 'fr') {
+  if (lang !== 'fr') return timeAgo(iso, lang);
   const s = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
   if (s < 60) return 'à l’instant';
   if (s < 3600) return `il y a ${Math.floor(s / 60)} min`;
@@ -21,15 +23,15 @@ export function ago(iso) {
   if (s < 7 * 86400) return `il y a ${Math.floor(s / 86400)} j`;
   return new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
 }
-const shortTime = (iso) => {
+const shortTime = (iso, lang) => {
   const d = new Date(iso);
-  return startOfDay(d) === startOfDay(Date.now()) ? d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
+  return startOfDay(d) === startOfDay(Date.now()) ? d.toLocaleTimeString(localeOf(lang), { hour: '2-digit', minute: '2-digit' }) : d.toLocaleDateString(localeOf(lang), { day: 'numeric', month: 'short' });
 };
-const dayLabel = (iso) => {
+const dayLabel = (iso, lang) => {
   const diff = Math.round((startOfDay(Date.now()) - startOfDay(iso)) / DAY);
-  if (diff === 0) return 'Aujourd’hui';
-  if (diff === 1) return 'Hier';
-  return new Date(iso).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+  if (diff === 0) return translate(lang, 'Aujourd’hui');
+  if (diff === 1) return translate(lang, 'Hier');
+  return new Date(iso).toLocaleDateString(localeOf(lang), { weekday: 'long', day: 'numeric', month: 'long' });
 };
 const initial = (n) => (n || '?').trim()[0]?.toUpperCase() || '?';
 const usePoll = (fn, ms) => {
@@ -43,7 +45,7 @@ const usePoll = (fn, ms) => {
    Messagerie
    ===================================================================== */
 export function Messages() {
-  const { refreshInbox } = useApp();
+  const { refreshInbox, t } = useApp();
   const router = useRouter();
   const pathname = usePathname();
   const sp = useSearchParams();
@@ -64,17 +66,17 @@ export function Messages() {
   return (
     <>
       <div className="admin-head">
-        <div><h1>Messagerie</h1><p className="sub" style={{ marginBottom: 0 }}>{list ? `${list.length} conversation(s) · ${unread} message(s) non lu(s)` : 'Chargement…'}</p></div>
+        <div><h1>{t('Messagerie')}</h1><p className="sub" style={{ marginBottom: 0 }}>{list ? t('{n} conversation(s) · {u} message(s) non lu(s)', { n: list.length, u: unread }) : t('Chargement…')}</p></div>
       </div>
 
       {list && list.length === 0 ? (
         <div className="card us-empty">
           <span className="ic"><MessageSquare size={26} /></span>
-          <b>Aucune conversation</b>
-          <p>Les acheteurs intéressés par vos annonces vous écriront ici. Vous pouvez aussi contacter un vendeur depuis une annonce ou demander un devis à un professionnel.</p>
+          <b>{t('Aucune conversation')}</b>
+          <p>{t('Les acheteurs intéressés par vos annonces vous écriront ici. Vous pouvez aussi contacter un vendeur depuis une annonce ou demander un devis à un professionnel.')}</p>
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'center' }}>
-            <Link href="/annonces" className="btn btn-yellow">Parcourir les annonces</Link>
-            <Link href="/services" className="btn btn-outline">Trouver un professionnel</Link>
+            <Link href="/annonces" className="btn btn-yellow">{t('Parcourir les annonces')}</Link>
+            <Link href="/services" className="btn btn-outline">{t('Trouver un professionnel')}</Link>
           </div>
         </div>
       ) : (
@@ -82,21 +84,21 @@ export function Messages() {
           <div className="msg-list">
             <label className="msg-search">
               <Search size={16} aria-hidden="true" />
-              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher une conversation" aria-label="Rechercher une conversation" />
+              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('Rechercher une conversation')} aria-label={t('Rechercher une conversation')} />
             </label>
             {error && <p className="msg err" style={{ margin: 12 }}>{error}</p>}
-            {!list ? <p className="muted msg-pad">Chargement…</p> : shown.length === 0 ? <p className="muted msg-pad">Aucun résultat.</p> : (
+            {!list ? <p className="muted msg-pad">{t('Chargement…')}</p> : shown.length === 0 ? <p className="muted msg-pad">{t('Aucun résultat.')}</p> : (
               <ul>
                 {shown.map((c) => (
                   <li key={c.id}>
                     <button type="button" className={`msg-item ${c.id === activeId ? 'on' : ''} ${c.unread ? 'unread' : ''}`} onClick={() => open(c.id)} aria-current={c.id === activeId ? 'true' : undefined}>
                       <span className="av">{initial(c.other.name)}{c.image && <img src={imgSrc(c.image)} alt="" />}</span>
                       <span className="mi-main">
-                        <span className="mi-top"><b>{c.other.name}</b><time dateTime={c.lastAt}>{shortTime(c.lastAt)}</time></span>
+                        <span className="mi-top"><b>{c.other.name}</b><time dateTime={c.lastAt}>{shortTime(c.lastAt, t.lang)}</time></span>
                         <span className="mi-subject">{c.subject}</span>
-                        <span className="mi-last">{c.last?.mine && <span className="me">Vous : </span>}{c.last?.body}</span>
+                        <span className="mi-last">{c.last?.mine && <span className="me">{t('Vous : ')}</span>}{c.last?.body}</span>
                       </span>
-                      {c.unread > 0 && <span className="mi-badge" aria-label={`${c.unread} non lu(s)`}>{c.unread}</span>}
+                      {c.unread > 0 && <span className="mi-badge" aria-label={t('{n} non lu(s)', { n: c.unread })}>{c.unread}</span>}
                     </button>
                   </li>
                 ))}
@@ -110,8 +112,8 @@ export function Messages() {
             ) : (
               <div className="msg-placeholder">
                 <span className="ic"><InboxIcon size={30} /></span>
-                <b>Sélectionnez une conversation</b>
-                <p className="muted">Vos échanges avec les acheteurs, vendeurs et professionnels s’affichent ici.</p>
+                <b>{t('Sélectionnez une conversation')}</b>
+                <p className="muted">{t('Vos échanges avec les acheteurs, vendeurs et professionnels s’affichent ici.')}</p>
               </div>
             )}
           </div>
@@ -122,6 +124,7 @@ export function Messages() {
 }
 
 function Thread({ id, onBack, onChange }) {
+  const { t } = useApp();
   const [c, setC] = useState(null);
   const [error, setError] = useState('');
   const [text, setText] = useState('');
@@ -157,33 +160,33 @@ function Thread({ id, onBack, onChange }) {
   };
   const markUnread = async () => { await apiSend(`/api/me/conversations/${id}/read`, { body: { read: false } }).catch(() => {}); onChange(); onBack(); };
   const remove = async () => {
-    if (!confirm('Supprimer cette conversation de votre messagerie ?')) return;
+    if (!confirm(t('Supprimer cette conversation de votre messagerie ?'))) return;
     await apiSend(`/api/me/conversations/${id}`, { method: 'DELETE' }).catch((err) => alert(err.message));
     onChange();
     onBack();
   };
 
-  if (!c) return <div className="msg-placeholder"><p className="muted">{error || 'Chargement…'}</p></div>;
+  if (!c) return <div className="msg-placeholder"><p className="muted">{error || t('Chargement…')}</p></div>;
 
   let lastDay = '';
   return (
     <>
       <header className="msg-thread-head">
-        <button type="button" className="icon-act msg-back" onClick={onBack} aria-label="Retour aux conversations"><ArrowLeft size={18} /></button>
+        <button type="button" className="icon-act msg-back" onClick={onBack} aria-label={t('Retour aux conversations')}><ArrowLeft size={18} /></button>
         <span className="av">{initial(c.other.name)}</span>
         <div className="mt-who">
-          <b>{c.other.name}{c.other.guest && <span className="mt-tag">Visiteur</span>}</b>
-          <Link href={c.link} className="mt-subject">{c.kind === 'service' ? 'Service' : 'Annonce'} : {c.subject} <ExternalLink size={12} /></Link>
+          <b>{c.other.name}{c.other.guest && <span className="mt-tag">{t('Visiteur')}</span>}</b>
+          <Link href={c.link} className="mt-subject">{t(c.kind === 'service' ? 'Service' : 'Annonce')} : {c.subject} <ExternalLink size={12} /></Link>
         </div>
         <div className="mt-actions">
-          <button type="button" className="icon-act" onClick={markUnread} title="Marquer comme non lu" aria-label="Marquer comme non lu"><MailOpen size={16} /></button>
-          <button type="button" className="icon-act danger" onClick={remove} title="Supprimer la conversation" aria-label="Supprimer la conversation"><Trash2 size={16} /></button>
+          <button type="button" className="icon-act" onClick={markUnread} title={t('Marquer comme non lu')} aria-label={t('Marquer comme non lu')}><MailOpen size={16} /></button>
+          <button type="button" className="icon-act danger" onClick={remove} title={t('Supprimer la conversation')} aria-label={t('Supprimer la conversation')}><Trash2 size={16} /></button>
         </div>
       </header>
 
       <div className="msg-scroll" ref={scroller} aria-live="polite">
         {c.items.map((m) => {
-          const day = dayLabel(m.at);
+          const day = dayLabel(m.at, t.lang);
           const sep = day !== lastDay;
           lastDay = day;
           return (
@@ -191,7 +194,7 @@ function Thread({ id, onBack, onChange }) {
               {sep && <div className="msg-day"><span>{day}</span></div>}
               <div className={`bubble ${m.mine ? 'mine' : ''}`}>
                 <p>{m.body}</p>
-                <time dateTime={m.at}>{new Date(m.at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</time>
+                <time dateTime={m.at}>{new Date(m.at).toLocaleTimeString(localeOf(t.lang), { hour: '2-digit', minute: '2-digit' })}</time>
               </div>
             </Fragment>
           );
@@ -201,11 +204,11 @@ function Thread({ id, onBack, onChange }) {
       {c.other.guest ? (
         <div className="msg-guest">
           <Info size={18} aria-hidden="true" />
-          <p>Ce visiteur n’a pas de compte El Medina : répondez-lui par e-mail.</p>
-          <a className="btn btn-yellow btn-sm" href={`mailto:${c.other.email}?subject=${encodeURIComponent(`Re : ${c.subject} (El Medina)`)}`}><Mail size={15} /> Répondre par e-mail</a>
+          <p>{t('Ce visiteur n’a pas de compte El Medina : répondez-lui par e-mail.')}</p>
+          <a className="btn btn-yellow btn-sm" href={`mailto:${c.other.email}?subject=${encodeURIComponent(`Re : ${c.subject} (El Medina)`)}`}><Mail size={15} /> {t('Répondre par e-mail')}</a>
         </div>
       ) : c.other.deleted ? (
-        <div className="msg-guest"><Info size={18} aria-hidden="true" /><p>Ce compte a été supprimé : vous ne pouvez plus lui répondre.</p></div>
+        <div className="msg-guest"><Info size={18} aria-hidden="true" /><p>{t('Ce compte a été supprimé : vous ne pouvez plus lui répondre.')}</p></div>
       ) : (
         <form className="msg-compose" onSubmit={send}>
           <textarea
@@ -213,13 +216,13 @@ function Thread({ id, onBack, onChange }) {
             value={text}
             onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } }}
-            placeholder="Écrire un message…"
-            title="Entrée pour envoyer, Maj+Entrée pour aller à la ligne"
-            aria-label="Votre message"
+            placeholder={t('Écrire un message…')}
+            title={t('Entrée pour envoyer, Maj+Entrée pour aller à la ligne')}
+            aria-label={t('Votre message')}
             maxLength={2000}
             rows={1}
           />
-          <button type="submit" className="msg-send" disabled={!text.trim() || busy} aria-label="Envoyer"><Send size={18} /></button>
+          <button type="submit" className="msg-send" disabled={!text.trim() || busy} aria-label={t('Envoyer')}><Send size={18} /></button>
         </form>
       )}
       {error && <p className="msg err" role="alert" style={{ margin: '0 16px 12px' }}>{error}</p>}
@@ -255,7 +258,7 @@ export function NotifIcon({ type }) {
 }
 
 export function Notifications() {
-  const { refreshInbox } = useApp();
+  const { refreshInbox, t } = useApp();
   const router = useRouter();
   const [data, setData] = useState(null);
   const [filter, setFilter] = useState('all');
@@ -278,45 +281,45 @@ export function Notifications() {
   return (
     <>
       <div className="admin-head">
-        <div><h1>Notifications</h1><p className="sub" style={{ marginBottom: 0 }}>{data ? `${data.unread} non lue(s)` : 'Chargement…'}</p></div>
+        <div><h1>{t('Notifications')}</h1><p className="sub" style={{ marginBottom: 0 }}>{data ? t('{n} non lue(s)', { n: data.unread }) : t('Chargement…')}</p></div>
         {data?.items.length > 0 && (
           <div className="nt-tools">
-            <button type="button" className="btn btn-outline btn-sm" disabled={!data.unread} onClick={() => act('/api/me/notifications/read', { body: {} })}><CheckCheck size={16} /> Tout marquer comme lu</button>
-            <button type="button" className="btn btn-danger-soft btn-sm" disabled={data.items.length === data.unread} onClick={() => act('/api/me/notifications/lues', { method: 'DELETE' })}><Trash2 size={15} /> Effacer les lues</button>
+            <button type="button" className="btn btn-outline btn-sm" disabled={!data.unread} onClick={() => act('/api/me/notifications/read', { body: {} })}><CheckCheck size={16} /> {t('Tout marquer comme lu')}</button>
+            <button type="button" className="btn btn-danger-soft btn-sm" disabled={data.items.length === data.unread} onClick={() => act('/api/me/notifications/lues', { method: 'DELETE' })}><Trash2 size={15} /> {t('Effacer les lues')}</button>
           </div>
         )}
       </div>
 
-      <div className="st-seg us-filter" role="group" aria-label="Filtrer les notifications">
-        <button type="button" aria-pressed={filter === 'all'} className={filter === 'all' ? 'on' : ''} onClick={() => setFilter('all')}>Toutes ({data?.items.length ?? 0})</button>
-        <button type="button" aria-pressed={filter === 'unread'} className={filter === 'unread' ? 'on' : ''} onClick={() => setFilter('unread')}>Non lues ({data?.unread ?? 0})</button>
+      <div className="st-seg us-filter" role="group" aria-label={t('Filtrer les notifications')}>
+        <button type="button" aria-pressed={filter === 'all'} className={filter === 'all' ? 'on' : ''} onClick={() => setFilter('all')}>{t('Toutes')} ({data?.items.length ?? 0})</button>
+        <button type="button" aria-pressed={filter === 'unread'} className={filter === 'unread' ? 'on' : ''} onClick={() => setFilter('unread')}>{t('Non lues')} ({data?.unread ?? 0})</button>
       </div>
 
       {error && <div className="msg err">{error}</div>}
       {data && items.length === 0 ? (
         <div className="card us-empty">
           <span className="ic"><BellOff size={26} /></span>
-          <b>{filter === 'unread' ? 'Tout est lu' : 'Aucune notification'}</b>
-          <p>Vous serez prévenu(e) ici des nouveaux messages, de la validation de vos annonces et de l’activité sur votre compte.</p>
+          <b>{filter === 'unread' ? t('Tout est lu') : t('Aucune notification')}</b>
+          <p>{t('Vous serez prévenu(e) ici des nouveaux messages, de la validation de vos annonces et de l’activité sur votre compte.')}</p>
         </div>
       ) : Object.entries(groups).map(([g, list]) => (
         <section key={g} className="nt-group">
-          <h2>{g}</h2>
+          <h2>{t(g)}</h2>
           <ul className="card nt-list">
             {list.map((n) => (
               <li key={n.id} className={n.read ? '' : 'unread'}>
                 <button type="button" className="nt-item" onClick={() => openItem(n)}>
                   <NotifIcon type={n.type} />
                   <span className="nt-main">
-                    <b>{n.title}</b>
-                    {n.body && <span className="nt-body">{n.body}</span>}
-                    <time dateTime={n.createdAt}>{ago(n.createdAt)}</time>
+                    <b>{t.msg(n.title)}</b>
+                    {n.body && <span className="nt-body">{t.msg(n.body)}</span>}
+                    <time dateTime={n.createdAt}>{ago(n.createdAt, t.lang)}</time>
                   </span>
-                  {!n.read && <span className="nt-dot" aria-label="Non lue" />}
+                  {!n.read && <span className="nt-dot" aria-label={t('Non lue')} />}
                 </button>
                 <div className="nt-acts">
-                  {!n.read && <button type="button" className="icon-act" title="Marquer comme lue" aria-label="Marquer comme lue" onClick={() => act('/api/me/notifications/read', { body: { id: n.id } })}><CheckCheck size={15} /></button>}
-                  <button type="button" className="icon-act danger" title="Supprimer" aria-label="Supprimer la notification" onClick={() => act(`/api/me/notifications/${n.id}`, { method: 'DELETE' })}><Trash2 size={15} /></button>
+                  {!n.read && <button type="button" className="icon-act" title={t('Marquer comme lue')} aria-label={t('Marquer comme lue')} onClick={() => act('/api/me/notifications/read', { body: { id: n.id } })}><CheckCheck size={15} /></button>}
+                  <button type="button" className="icon-act danger" title={t('Supprimer')} aria-label={t('Supprimer la notification')} onClick={() => act(`/api/me/notifications/${n.id}`, { method: 'DELETE' })}><Trash2 size={15} /></button>
                 </div>
               </li>
             ))}

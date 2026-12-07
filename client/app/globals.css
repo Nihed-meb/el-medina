@@ -1942,3 +1942,54 @@ a.us-msg-mini:hover b, a.us-notif-mini:hover b { text-decoration: underline; }
   .us-alerts li { grid-template-columns: auto 1fr auto; }
   .us-alerts li .btn { display: none; }
 }
+
+/* ==========================================================================
+   Arabe (RTL) : la mise en page se retourne grâce à dir="rtl" ; on corrige
+   ici ce qui était écrit pour la gauche/droite (icônes, marges auto, bordures).
+   ========================================================================== */
+[dir='rtl'] body { font-family: 'Segoe UI', Tahoma, 'Noto Sans Arabic', Arial, sans-serif; }
+[dir='rtl'] :is(.lucide-arrow-right, .lucide-arrow-left, .lucide-chevron-right, .lucide-chevron-left, .lucide-send) { transform: scaleX(-1); }
+[dir='rtl'] :is(.faq-item button.q, .ct-subjects button, .us-kpis .kpi, .us-mail-head, .msg-item, .nt-item, .nb-item, .admin-table th, .au-logo, .au-brand h2) { text-align: right; }
+[dir='rtl'] .bubble time, [dir='rtl'] .st-hbars b { text-align: left; }
+[dir='rtl'] :is(.check-row .n, .seller-box a, .quick svg.go, .faq-item .pm, .admin-side .badge, .sv-quick-grid .go) { margin-left: 0; margin-right: auto; }
+[dir='rtl'] .topbar .langs { padding-left: 0; border-left: 0; padding-right: 20px; border-right: 1px solid rgba(255,255,255,.2); }
+[dir='rtl'] :is(.trust > div + div, .about-stats > div + div, .ab-values-grid > div + div, .au-trust .container > div + div) { border-left: 0; border-right: 1px solid var(--line); }
+[dir='rtl'] .ab-stats > div + div { border-left: 0; border-right: 1.5px solid rgba(255,255,255,.15); }
+[dir='rtl'] .msg-list { border-right: 0; border-left: 1px solid #edf0f6; }
+[dir='rtl'] .socials .label { margin-right: 0; margin-left: 4px; }
+[dir='rtl'] .us-views { margin-right: 0; margin-left: 10px; }
+[dir='rtl'] .d-maplink { margin-left: 0; margin-right: 8px; }
+[dir='rtl'] .phero-crumbs li + li::before { margin-right: 0; margin-left: 6px; }
+[dir='rtl'] .toolbar .select { padding-right: 14px; padding-left: 30px; }
+[dir='rtl'] .nt-list li { padding-right: 0; padding-left: 8px; }
+[dir='rtl'] .modal.cm h3 { padding-right: 0; padding-left: 30px; }
+[dir='rtl'] .sv-banner-in { border-left: 0; margin-left: 0; border-right: 4px solid var(--yellow); margin-right: 34px; }
+[dir='rtl'] .rp-reasons .check-row { padding-right: 0; }
+/* badges et boutons posés sur les photos */
+[dir='rtl'] :is(.ad-card .media .tag, .agency-card .media .tag, .main-img .tag) { left: auto; right: 12px; }
+[dir='rtl'] .fav-btn { right: auto; left: 10px; }
+[dir='rtl'] .ad-card .media .ph-count { right: auto; left: 10px; }
+[dir='rtl'] .main-img .counter { right: auto; left: 14px; }
+[dir='rtl'] :is(.cm-close) { right: auto; left: 14px; }
+[dir='rtl'] .nb-panel { right: auto; left: 0; }
+[dir='rtl'] :is(.dd-panel, .nav .dropdown-menu) { left: auto; right: 0; }
+/* champs avec icône */
+[dir='rtl'] .input-icon > svg { left: auto; right: 16px; }
+[dir='rtl'] .input-icon .eye { right: auto; left: 8px; }
+[dir='rtl'] .fl label { left: auto; right: 17px; }
+[dir='rtl'] .fl .count { right: auto; left: 14px; }
+[dir='rtl'] .au-ic { left: auto; right: 17px; }
+[dir='rtl'] .au-eye { right: auto; left: 12px; }
+[dir='rtl'] .au-field input { padding-left: 48px; padding-right: 50px; }
+[dir='rtl'] .au-prefix { padding-left: 0; padding-right: 50px; }
+[dir='rtl'] .au-prefix + input { padding-left: 10px; padding-right: 10px; }
+[dir='rtl'] :is(input[type='tel'], input[inputmode='tel'], input[type='email']) { direction: ltr; text-align: right; }
+/* connexion / inscription : le rail glisse dans l'autre sens */
+[dir='rtl'] .au-track.signup { transform: translateX(100%); }
+[dir='rtl'] .au-tab-ind { left: auto; right: 5px; }
+[dir='rtl'] .au-tabs.right .au-tab-ind { transform: translateX(-100%); }
+@media (max-width: 1120px) {
+  [dir='rtl'] .section-title { padding-right: 14px; }
+}
+/* flèches de la galerie : posées à gauche/droite de la photo, elles gardent leur sens */
+[dir='rtl'] .main-img .nav-arrow svg { transform: none; }

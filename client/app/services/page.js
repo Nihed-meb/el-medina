@@ -3,10 +3,14 @@ import Link from 'next/link';
 import { Plus, Home, Building2, Car, Briefcase, ArrowRight } from 'lucide-react';
 import { apiGet } from '@/lib/api';
 import { PHOTOS } from '@/lib/photos';
+import { getT } from '@/lib/i18n-server';
 import PageHero from '@/components/PageHero';
 import ServicesClient from './ServicesClient';
 
-export const metadata = { title: 'Services et professionnels' };
+export async function generateMetadata() {
+  const t = await getT();
+  return { title: t('Services et professionnels') };
+}
 
 // Raccourcis vers les annonces : l'essentiel, sans détour.
 const QUICK = [
@@ -17,33 +21,34 @@ const QUICK = [
 ];
 
 export default async function ServicesPage() {
-  const [wilayas, types] = await Promise.all([
+  const [wilayas, types, t] = await Promise.all([
     apiGet('/api/wilayas', { fallback: [] }),
     apiGet('/api/service-types', { fallback: [] }),
+    getT(),
   ]);
 
   return (
     <div className="sv">
       <PageHero
-        kicker="Services"
-        title={<>Des professionnels <span className="hl">près de chez vous</span></>}
-        lead="Artisans, nettoyage, sécurité, transport, cours… Trouvez un pro de confiance et demandez un devis gratuit, ou proposez vos services."
+        kicker={t('Services')}
+        title={<>{t('Des professionnels')} <span className="hl">{t('près de chez vous')}</span></>}
+        lead={t('Artisans, nettoyage, sécurité, transport, cours… Trouvez un pro de confiance et demandez un devis gratuit, ou proposez vos services.')}
         image={PHOTOS.villaNight}
-        crumbs={[{ label: 'Services' }]}
+        crumbs={[{ label: t('Services') }]}
       >
-        <a href="?proposer=1" className="ab-cta">Proposer un service <span><Plus size={16} /></span></a>
+        <a href="?proposer=1" className="ab-cta">{t('Proposer un service')} <span><Plus size={16} /></span></a>
       </PageHero>
 
-      <Suspense fallback={<div className="container empty">Chargement…</div>}>
+      <Suspense fallback={<div className="container empty">…</div>}>
         <ServicesClient wilayas={wilayas} types={types} />
       </Suspense>
 
       <div className="container">
         <section className="sv-quick" aria-labelledby="sv-quick-title">
-          <h2 id="sv-quick-title">Vous cherchez plutôt une annonce ?</h2>
+          <h2 id="sv-quick-title">{t('Vous cherchez plutôt une annonce ?')}</h2>
           <div className="sv-quick-grid">
             {QUICK.map(({ icon: Icon, title, href }) => (
-              <Link key={title} href={href}><span className="ic"><Icon size={22} /></span>{title}<ArrowRight size={16} className="go" /></Link>
+              <Link key={title} href={href}><span className="ic"><Icon size={22} /></span>{t(title)}<ArrowRight size={16} className="go" /></Link>
             ))}
           </div>
         </section>

@@ -1,16 +1,18 @@
 'use client';
 
-import { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { apiSend, getToken } from '@/lib/api';
-import { DICT } from '@/lib/i18n';
+import { isLang, makeT } from '@/lib/i18n';
 
 const Ctx = createContext(null);
 
-export function AppProvider({ children }) {
+export function AppProvider({ children, initialLang = 'fr' }) {
+  const router = useRouter();
   const [user, setUser] = useState(null);
   const [ready, setReady] = useState(false);
   const [favorites, setFavorites] = useState([]);
-  const [lang, setLangState] = useState('fr');
+  const [lang, setLangState] = useState(initialLang);
   // Compteurs non lus (messagerie + notifications), rafraîchis toutes les 30 s et au retour sur l'onglet.
   const [inbox, setInbox] = useState({ messages: 0, notifications: 0 });
   const refreshInbox = useCallback(async () => {
@@ -33,8 +35,6 @@ export function AppProvider({ children }) {
 
   useEffect(() => {
     refresh();
-    const saved = localStorage.getItem('em_lang');
-    if (saved === 'ar') setLangState('ar');
   }, [refresh]);
 
   useEffect(() => {
@@ -66,8 +66,14 @@ export function AppProvider({ children }) {
     setFavorites(await apiSend(`/api/me/favorites/${id}`));
     return true;
   };
-  const setLang = (l) => { setLangState(l); localStorage.setItem('em_lang', l); };
-  const t = (key) => DICT[lang]?.[key] ?? DICT.fr[key] ?? key;
+  // Langue : cookie (lu par les pages rendues côté serveur) puis rechargement des données de la page.
+  const setLang = (l) => {
+    if (!isLang(l) || l === lang) return;
+    document.cookie = `em_lang=${l}; path=/; max-age=31536000; samesite=lax`;
+    setLangState(l);
+    router.refresh();
+  };
+  const t = useMemo(() => makeT(lang), [lang]);
 
   return (
     <Ctx.Provider value={{ user, ready, login, logout, favorites, toggleFavorite, lang, setLang, t, refresh, inbox, refreshInbox }}>

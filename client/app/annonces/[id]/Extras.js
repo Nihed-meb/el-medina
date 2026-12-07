@@ -9,8 +9,9 @@ import { timeAgo } from '@/lib/format';
 
 /** Étoiles en lecture seule (note sur 5, demi-étoiles arrondies). */
 export function Stars({ value = 0, size = 16 }) {
+  const { t } = useApp();
   return (
-    <span className="stars" aria-label={`${value} sur 5`}>
+    <span className="stars" aria-label={t('{v} sur 5', { v: value })}>
       {[1, 2, 3, 4, 5].map((n) => (
         <Star key={n} size={size} className={value >= n - 0.25 ? 'on' : ''} fill={value >= n - 0.25 ? 'currentColor' : 'none'} />
       ))}
@@ -20,6 +21,7 @@ export function Stars({ value = 0, size = 16 }) {
 
 /** Carte OpenStreetMap centrée sur la wilaya (pas de clé ni de script tiers). */
 export function MapBox({ coords, city, wilaya, precise = false }) {
+  const { t } = useApp();
   if (!coords) return null;
   const [lat, lon] = coords;
   const d = precise ? 0.03 : 0.12;
@@ -29,18 +31,18 @@ export function MapBox({ coords, city, wilaya, precise = false }) {
   return (
     <div className="card map-card" id="carte">
       <div className="map-head">
-        <h2><MapPin size={20} /> Emplacement</h2>
-        <a href={link} target="_blank" rel="noopener noreferrer">Voir la carte <ExternalLink size={14} /></a>
+        <h2><MapPin size={20} /> {t('Emplacement')}</h2>
+        <a href={link} target="_blank" rel="noopener noreferrer">{t('Voir la carte')} <ExternalLink size={14} /></a>
       </div>
-      <p className="muted">{city}{wilaya && wilaya !== city ? `, ${wilaya}` : ''}{precise ? '' : ' · position approximative (wilaya)'}</p>
-      <iframe title={`Carte : ${city}`} src={src} loading="lazy" referrerPolicy="no-referrer" />
+      <p className="muted">{city}{wilaya && wilaya !== city ? `, ${wilaya}` : ''}{precise ? '' : ` · ${t('position approximative (wilaya)')}`}</p>
+      <iframe title={t('Carte : {city}', { city })} src={src} loading="lazy" referrerPolicy="no-referrer" />
     </div>
   );
 }
 
 /** Avis : note + commentaire. Les visiteurs peuvent publier en tant qu'invité. */
 export function Reviews({ annonceId, ownerId }) {
-  const { user } = useApp();
+  const { user, t } = useApp();
   const [data, setData] = useState(null);
   const [form, setForm] = useState({ rating: 0, comment: '', name: '' });
   const [hover, setHover] = useState(0);
@@ -56,12 +58,12 @@ export function Reviews({ annonceId, ownerId }) {
   const submit = async (e) => {
     e.preventDefault();
     setState(null);
-    if (!form.rating) return setState({ ok: false, text: 'Choisissez une note de 1 à 5 étoiles.' });
+    if (!form.rating) return setState({ ok: false, text: t('Choisissez une note de 1 à 5 étoiles.') });
     setBusy(true);
     try {
       await apiSend(`/api/annonces/${annonceId}/reviews`, { body: { rating: form.rating, comment: form.comment, ...(user ? {} : { name: form.name }) } });
       setForm({ rating: 0, comment: '', name: '' });
-      setState({ ok: true, text: 'Merci ! Votre avis est publié.' });
+      setState({ ok: true, text: t('Merci ! Votre avis est publié.') });
       load();
     } catch (err) { setState({ ok: false, text: err.message }); }
     setBusy(false);
@@ -75,16 +77,16 @@ export function Reviews({ annonceId, ownerId }) {
   return (
     <div className="card reviews" id="avis">
       <div className="rv-head">
-        <h2>Avis</h2>
-        {data?.count > 0 && <span className="rv-sum"><Stars value={data.avg} /> <b>{data.avg.toFixed(1)}</b> <span className="muted">({data.count} avis)</span></span>}
+        <h2>{t('Avis')}</h2>
+        {data?.count > 0 && <span className="rv-sum"><Stars value={data.avg} /> <b>{data.avg.toFixed(1)}</b> <span className="muted">({t('{n} avis', { n: data.count })})</span></span>}
       </div>
 
       {!isOwner && !already && (
         <form className="rv-form" onSubmit={submit}>
-          <h3>Écrire un avis</h3>
-          <div className="rv-pick" role="radiogroup" aria-label="Votre note" onMouseLeave={() => setHover(0)}>
+          <h3>{t('Écrire un avis')}</h3>
+          <div className="rv-pick" role="radiogroup" aria-label={t('Votre note')} onMouseLeave={() => setHover(0)}>
             {[1, 2, 3, 4, 5].map((n) => (
-              <button key={n} type="button" role="radio" aria-checked={form.rating === n} aria-label={`${n} étoile${n > 1 ? 's' : ''}`}
+              <button key={n} type="button" role="radio" aria-checked={form.rating === n} aria-label={t(n > 1 ? '{n} étoiles' : '{n} étoile', { n })}
                 className={(hover || form.rating) >= n ? 'on' : ''} onMouseEnter={() => setHover(n)} onClick={() => setForm({ ...form, rating: n })}>
                 <Star size={26} fill={(hover || form.rating) >= n ? 'currentColor' : 'none'} />
               </button>
@@ -92,32 +94,32 @@ export function Reviews({ annonceId, ownerId }) {
           </div>
           {!user && (
             <>
-              <label className="label" htmlFor="rv-name">Votre nom (publier en tant qu’invité)</label>
+              <label className="label" htmlFor="rv-name">{t('Votre nom (publier en tant qu’invité)')}</label>
               <input id="rv-name" className="input" maxLength={60} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required />
             </>
           )}
-          <label className="label" htmlFor="rv-comment">Votre avis compte</label>
-          <textarea id="rv-comment" className="textarea" rows={4} minLength={10} maxLength={500} required value={form.comment} onChange={(e) => setForm({ ...form, comment: e.target.value })} placeholder="Votre expérience avec ce vendeur ou cette annonce…" />
+          <label className="label" htmlFor="rv-comment">{t('Votre avis compte')}</label>
+          <textarea id="rv-comment" className="textarea" rows={4} minLength={10} maxLength={500} required value={form.comment} onChange={(e) => setForm({ ...form, comment: e.target.value })} placeholder={t('Votre expérience avec ce vendeur ou cette annonce…')} />
           <div className="rv-foot">
-            <span className="muted">Minimum 10 caractères · {form.comment.length}/500</span>
-            <button className="btn btn-yellow" disabled={busy}>{busy ? 'Envoi…' : 'Soumettre l’avis'}</button>
+            <span className="muted">{t('Minimum 10 caractères')} · {form.comment.length}/500</span>
+            <button className="btn btn-yellow" disabled={busy}>{busy ? t('Envoi…') : t('Soumettre l’avis')}</button>
           </div>
-          {!user && <p className="hint"><Link href="/connexion">Connectez-vous</Link> pour publier avec votre compte.</p>}
+          {!user && <p className="hint"><Link href="/connexion">{t('Connectez-vous')}</Link> {t('pour publier avec votre compte.')}</p>}
           {state && <div className={`msg ${state.ok ? 'ok' : 'err'}`} role="status">{state.text}</div>}
         </form>
       )}
       {state?.ok && already && <div className="msg ok" role="status">{state.text}</div>}
 
-      {data && data.items.length === 0 && <p className="muted">Aucun avis pour le moment. Soyez le premier à donner le vôtre.</p>}
+      {data && data.items.length === 0 && <p className="muted">{t('Aucun avis pour le moment. Soyez le premier à donner le vôtre.')}</p>}
       <ul className="rv-list">
         {data?.items.map((r) => (
           <li key={r.id}>
             <span className="av">{r.avatar ? <img src={r.avatar} alt="" referrerPolicy="no-referrer" /> : r.author[0]}</span>
             <div>
-              <div className="rv-top"><b>{r.author}</b>{r.guest && <span className="chip">Invité</span>}<Stars value={r.rating} size={14} /><span className="muted">{timeAgo(r.createdAt)}</span></div>
+              <div className="rv-top"><b>{r.guest && r.author === 'Invité' ? t('Invité') : r.author}</b>{r.guest && <span className="chip">{t('Invité')}</span>}<Stars value={r.rating} size={14} /><span className="muted">{timeAgo(r.createdAt, t.lang)}</span></div>
               <p>{r.comment}</p>
             </div>
-            {(r.mine || user?.role === 'admin') && <button type="button" className="rv-del" onClick={() => remove(r.id)} aria-label="Supprimer l’avis"><Trash2 size={16} /></button>}
+            {(r.mine || user?.role === 'admin') && <button type="button" className="rv-del" onClick={() => remove(r.id)} aria-label={t('Supprimer l’avis')}><Trash2 size={16} /></button>}
           </li>
         ))}
       </ul>
@@ -129,7 +131,7 @@ const REASONS = ['Arnaque ou fraude', 'Annonce en double', 'Mauvaise catégorie'
 
 /** « Signaler un abus » : arrive dans la boîte de contact de l'administration. */
 export function ReportModal({ annonce, onClose }) {
-  const { user } = useApp();
+  const { user, t } = useApp();
   const [form, setForm] = useState({ reason: '', message: '', email: '' });
   const [state, setState] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -155,38 +157,38 @@ export function ReportModal({ annonce, onClose }) {
   return (
     <div className="modal-back" onClick={onClose}>
       <div className="modal cm" role="dialog" aria-modal="true" aria-labelledby="rp-title" onClick={(e) => e.stopPropagation()}>
-        <button type="button" className="cm-close" onClick={onClose} aria-label="Fermer"><X size={18} /></button>
+        <button type="button" className="cm-close" onClick={onClose} aria-label={t('Fermer')}><X size={18} /></button>
         {state?.ok ? (
           <div className="cm-done">
             <span className="ic"><CheckCircle2 size={34} /></span>
-            <h3 id="rp-title">Signalement envoyé</h3>
-            <p className="muted">Merci. Notre équipe va examiner cette annonce rapidement.</p>
-            <div className="cm-actions"><button type="button" className="btn btn-yellow" onClick={onClose}>Fermer</button></div>
+            <h3 id="rp-title">{t('Signalement envoyé')}</h3>
+            <p className="muted">{t('Merci. Notre équipe va examiner cette annonce rapidement.')}</p>
+            <div className="cm-actions"><button type="button" className="btn btn-yellow" onClick={onClose}>{t('Fermer')}</button></div>
           </div>
         ) : (
           <form onSubmit={submit}>
-            <span className="cm-kicker rp"><Flag size={15} /> Signaler un abus</span>
+            <span className="cm-kicker rp"><Flag size={15} /> {t('Signaler un abus')}</span>
             <h3 id="rp-title">{annonce.title}</h3>
             <fieldset className="rp-reasons">
-              <legend className="label">Motif</legend>
+              <legend className="label">{t('Motif')}</legend>
               {REASONS.map((r, i) => (
                 <label key={r} className={`check-row ${form.reason === r ? 'on' : ''}`}>
-                  <input ref={i === 0 ? first : undefined} type="radio" name="reason" value={r} checked={form.reason === r} onChange={() => setForm({ ...form, reason: r })} required /> {r}
+                  <input ref={i === 0 ? first : undefined} type="radio" name="reason" value={r} checked={form.reason === r} onChange={() => setForm({ ...form, reason: r })} required /> {t(r)}
                 </label>
               ))}
             </fieldset>
             {!user && (
               <>
-                <label className="label" htmlFor="rp-email">Votre e-mail</label>
+                <label className="label" htmlFor="rp-email">{t('Votre e-mail')}</label>
                 <input id="rp-email" className="input" type="email" required maxLength={120} value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} autoComplete="email" />
               </>
             )}
-            <label className="label" htmlFor="rp-msg">Précisions (facultatif)</label>
+            <label className="label" htmlFor="rp-msg">{t('Précisions (facultatif)')}</label>
             <textarea id="rp-msg" className="textarea" rows={3} maxLength={1000} value={form.message} onChange={(e) => setForm({ ...form, message: e.target.value })} />
             {state && <div className="msg err" role="alert">{state.text}</div>}
             <div className="cm-actions">
-              <button type="button" className="btn btn-outline" onClick={onClose}>Annuler</button>
-              <button className="btn btn-yellow" disabled={busy}>{busy ? 'Envoi…' : 'Envoyer le signalement'}</button>
+              <button type="button" className="btn btn-outline" onClick={onClose}>{t('Annuler')}</button>
+              <button className="btn btn-yellow" disabled={busy}>{busy ? t('Envoi…') : t('Envoyer le signalement')}</button>
             </div>
           </form>
         )}
@@ -206,6 +208,7 @@ export function WhatsAppIcon({ size = 18 }) {
 
 /** Partager l'annonce : WhatsApp, Facebook, copier le lien (et partage natif du téléphone). */
 export function ShareBar({ title }) {
+  const { t } = useApp();
   const [url, setUrl] = useState('');
   const [copied, setCopied] = useState(false);
   const [native, setNative] = useState(false);
@@ -215,13 +218,13 @@ export function ShareBar({ title }) {
   };
   const enc = encodeURIComponent;
   return (
-    <div className="share-bar" aria-label="Partager l’annonce">
-      <span>Partager :</span>
-      <a href={`https://wa.me/?text=${enc(`${title} ${url}`)}`} target="_blank" rel="noopener noreferrer" className="sh-wa" aria-label="Partager sur WhatsApp"><WhatsAppIcon size={17} /></a>
-      <a href={`https://www.facebook.com/sharer/sharer.php?u=${enc(url)}`} target="_blank" rel="noopener noreferrer" className="sh-fb" aria-label="Partager sur Facebook"><Facebook size={17} /></a>
-      <button type="button" onClick={copy} aria-label="Copier le lien">{copied ? <CheckCircle2 size={17} /> : <Link2 size={17} />}</button>
-      {native && <button type="button" onClick={() => navigator.share({ title, url }).catch(() => {})} aria-label="Plus d’options de partage"><Share2 size={17} /></button>}
-      {copied && <em role="status">Lien copié</em>}
+    <div className="share-bar" aria-label={t('Partager l’annonce')}>
+      <span>{t('Partager :')}</span>
+      <a href={`https://wa.me/?text=${enc(`${title} ${url}`)}`} target="_blank" rel="noopener noreferrer" className="sh-wa" aria-label={t('Partager sur WhatsApp')}><WhatsAppIcon size={17} /></a>
+      <a href={`https://www.facebook.com/sharer/sharer.php?u=${enc(url)}`} target="_blank" rel="noopener noreferrer" className="sh-fb" aria-label={t('Partager sur Facebook')}><Facebook size={17} /></a>
+      <button type="button" onClick={copy} aria-label={t('Copier le lien')}>{copied ? <CheckCircle2 size={17} /> : <Link2 size={17} />}</button>
+      {native && <button type="button" onClick={() => navigator.share({ title, url }).catch(() => {})} aria-label={t('Plus d’options de partage')}><Share2 size={17} /></button>}
+      {copied && <em role="status">{t('Lien copié')}</em>}
     </div>
   );
 }

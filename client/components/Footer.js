@@ -21,7 +21,7 @@ export default function Footer() {
     e.preventDefault();
     try {
       await apiSend('/api/newsletter', { body: { email }, auth: false });
-      setMsg('Merci ! Vous recevrez nos alertes.');
+      setMsg(t('Merci ! Vous recevrez nos alertes.'));
       setEmail('');
     } catch (err) {
       setMsg(err.message);
@@ -33,47 +33,47 @@ export default function Footer() {
       <div className="container">
         <div className="top">
           <div>
-            <div className="brand"><Logo tagline="Achetez · Vendez · Trouvez" /></div>
-            <p className="desc">{t('footerDesc')}</p>
+            <div className="brand"><Logo tagline={t('Achetez · Vendez · Trouvez')} homeLabel={t('El Medina — accueil')} /></div>
+            <p className="desc">{t('La plateforme de petites annonces gratuites, partout en Algérie. Plus proche de vous.')}</p>
             <form className="newsletter" onSubmit={subscribe}>
-              <input type="email" required placeholder={t('emailAlerts')} value={email} onChange={(e) => setEmail(e.target.value)} aria-label={t('emailAlerts')} />
-              <button type="submit">{t('subscribe')}</button>
+              <input type="email" required placeholder={t('Votre e-mail pour les alertes')} value={email} onChange={(e) => setEmail(e.target.value)} aria-label={t('Votre e-mail pour les alertes')} />
+              <button type="submit">{t('S’inscrire')}</button>
             </form>
             {msg && <p className="small-msg">{msg}</p>}
           </div>
           <div>
-            <h4>{t('categories')}</h4>
+            <h4>{t('Catégories')}</h4>
             <ul>
-              <li><Link href="/annonces?category=vehicules">Véhicules</Link></li>
-              <li><Link href="/annonces?category=immobilier">Immobilier</Link></li>
-              <li><Link href="/annonces?category=emploi">Emploi</Link></li>
-              <li><Link href="/annonces?category=electronique">Électronique</Link></li>
-              <li><Link href="/services">Services</Link></li>
+              <li><Link href="/annonces?category=vehicules">{t('Véhicules')}</Link></li>
+              <li><Link href="/annonces?category=immobilier">{t('Immobilier')}</Link></li>
+              <li><Link href="/annonces?category=emploi">{t('Emploi')}</Link></li>
+              <li><Link href="/annonces?category=electronique">{t('Électronique')}</Link></li>
+              <li><Link href="/services">{t('Services')}</Link></li>
             </ul>
           </div>
           <div>
-            <h4>{t('account')}</h4>
+            <h4>{t('Mon compte')}</h4>
             <ul>
-              <li><Link href="/connexion">{t('login')}</Link></li>
-              <li><Link href="/mon-compte">{t('myAds')}</Link></li>
-              <li><Link href="/mon-compte?tab=favoris">{t('favorites')}</Link></li>
-              <li><Link href="/publier">{t('publish')}</Link></li>
+              <li><Link href="/connexion">{t('Se connecter')}</Link></li>
+              <li><Link href="/mon-compte">{t('Mes annonces')}</Link></li>
+              <li><Link href="/mon-compte?tab=favoris">{t('Favoris')}</Link></li>
+              <li><Link href="/publier">{t('Publier une annonce')}</Link></li>
             </ul>
           </div>
           <div>
-            <h4>{t('help')}</h4>
+            <h4>{t('Aide')}</h4>
             <ul>
-              <li><Link href="/a-propos">{t('about')}</Link></li>
-              <li><Link href="/aide">{t('faq')}</Link></li>
-              <li><Link href="/contact">{t('contact')}</Link></li>
-              <li><Link href="/confidentialite">{t('privacy')}</Link></li>
+              <li><Link href="/a-propos">{t('À propos')}</Link></li>
+              <li><Link href="/aide">{t('FAQ')}</Link></li>
+              <li><Link href="/contact">{t('Contact')}</Link></li>
+              <li><Link href="/confidentialite">{t('Confidentialité')}</Link></li>
               {SITE.phone && <li><a href={`tel:${SITE.phone}`}>{SITE.phone}</a></li>}
             </ul>
           </div>
         </div>
         <div className="bottom">
-          <span>© {new Date().getFullYear()} El Medina. {t('rights')}</span>
-          <Socials label={t('follow')} />
+          <span>© {new Date().getFullYear()} El Medina. {t('Tous droits réservés.')}</span>
+          <Socials label={t('Suivez-nous :')} />
         </div>
       </div>
     </footer>

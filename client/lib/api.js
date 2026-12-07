@@ -1,3 +1,5 @@
+import { translateMsg } from './i18n';
+
 // Appels à l'API Node.js.
 // Côté serveur (Server Components) on appelle directement l'API ;
 // côté navigateur on passe par la réécriture /api de Next.js.
@@ -32,6 +34,8 @@ export async function apiSend(path, { method = 'POST', body, auth = true } = {})
   }
   const res = await fetch(path, { method, headers, body: payload });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || 'Une erreur est survenue');
+  // Messages d'erreur de l'API : traduits dans la langue de la page.
+  const lang = document.documentElement.lang || 'fr';
+  if (!res.ok) throw new Error(translateMsg(lang, data.error || 'Une erreur est survenue'));
   return data;
 }

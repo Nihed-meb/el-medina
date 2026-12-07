@@ -10,7 +10,7 @@ import { NotifIcon, ago } from '@/app/mon-compte/Inbox';
 
 /** Cloche du header : compteur non lu + aperçu des dernières notifications. */
 export default function NotifBell() {
-  const { inbox, refreshInbox } = useApp();
+  const { inbox, refreshInbox, t } = useApp();
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState(null);
@@ -39,29 +39,29 @@ export default function NotifBell() {
 
   return (
     <div className="nb" ref={ref}>
-      <button ref={btn} type="button" className="hd-icon" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-haspopup="true" aria-controls="nb-panel" aria-label={`Notifications${n ? ` (${n} non lues)` : ''}`} title="Notifications">
+      <button ref={btn} type="button" className="hd-icon" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-haspopup="true" aria-controls="nb-panel" aria-label={n ? t('Notifications ({n} non lues)', { n }) : t('Notifications')} title={t('Notifications')}>
         <Bell size={20} />
         {n > 0 && <span className="count" aria-hidden="true">{n > 99 ? '99+' : n}</span>}
       </button>
       {open && (
-        <div className="nb-panel" id="nb-panel" role="dialog" aria-label="Notifications">
+        <div className="nb-panel" id="nb-panel" role="dialog" aria-label={t('Notifications')}>
           <div className="nb-head">
-            <b>Notifications</b>
-            {n > 0 && <button type="button" onClick={readAll}><CheckCheck size={15} /> Tout lire</button>}
+            <b>{t('Notifications')}</b>
+            {n > 0 && <button type="button" onClick={readAll}><CheckCheck size={15} /> {t('Tout lire')}</button>}
           </div>
           <ul>
-            {items === null ? <li className="nb-empty">Chargement…</li> : items.length === 0 ? <li className="nb-empty">Aucune notification pour l’instant.</li> : items.map((x) => (
+            {items === null ? <li className="nb-empty">{t('Chargement…')}</li> : items.length === 0 ? <li className="nb-empty">{t('Aucune notification pour l’instant.')}</li> : items.map((x) => (
               <li key={x.id}>
                 <button type="button" className={`nb-item ${x.read ? '' : 'unread'}`} onClick={() => go(x)}>
                   <NotifIcon type={x.type} />
-                  <span><b>{x.title}</b>{x.body && <span className="nb-body">{x.body}</span>}<time dateTime={x.createdAt}>{ago(x.createdAt)}</time></span>
+                  <span><b>{t.msg(x.title)}</b>{x.body && <span className="nb-body">{t.msg(x.body)}</span>}<time dateTime={x.createdAt}>{ago(x.createdAt, t.lang)}</time></span>
                 </button>
               </li>
             ))}
           </ul>
           <div className="nb-foot">
-            <Link href="/mon-compte?tab=messages" onClick={() => setOpen(false)}><MessageSquare size={15} /> Messagerie{inbox.messages ? ` (${inbox.messages})` : ''}</Link>
-            <Link href="/mon-compte?tab=notifications" onClick={() => setOpen(false)}>Tout voir</Link>
+            <Link href="/mon-compte?tab=messages" onClick={() => setOpen(false)}><MessageSquare size={15} /> {t('Messagerie')}{inbox.messages ? ` (${inbox.messages})` : ''}</Link>
+            <Link href="/mon-compte?tab=notifications" onClick={() => setOpen(false)}>{t('Tout voir')}</Link>
           </div>
         </div>
       )}

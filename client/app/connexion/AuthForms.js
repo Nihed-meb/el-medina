@@ -9,6 +9,7 @@ import { apiSend } from '@/lib/api';
 import { signInWithGoogle } from '@/lib/google';
 
 function Field({ icon: Icon, type = 'text', label, ...rest }) {
+  const { t } = useApp();
   const [show, setShow] = useState(false);
   const isPass = type === 'password';
   return (
@@ -16,7 +17,7 @@ function Field({ icon: Icon, type = 'text', label, ...rest }) {
       <Icon size={20} className="au-ic" />
       <input type={isPass && show ? 'text' : type} placeholder={label} aria-label={label} {...rest} />
       {isPass && (
-        <button type="button" className="au-eye" tabIndex={-1} onClick={() => setShow((s) => !s)} aria-label={show ? 'Masquer le mot de passe' : 'Afficher le mot de passe'}>
+        <button type="button" className="au-eye" tabIndex={-1} onClick={() => setShow((s) => !s)} aria-label={show ? t('Masquer le mot de passe') : t('Afficher le mot de passe')}>
           {show ? <Eye size={20} /> : <EyeOff size={20} />}
         </button>
       )}
@@ -34,7 +35,7 @@ const GoogleIcon = () => (
 );
 
 export default function AuthForms() {
-  const { login } = useApp();
+  const { login, t } = useApp();
   const router = useRouter();
   const sp = useSearchParams();
   const next = sp.get('next') || '/mon-compte';
@@ -64,7 +65,7 @@ export default function AuthForms() {
       const r = await signInWithGoogle();
       login(r.token, r.user);
       router.push(r.created ? '/mon-compte?bienvenue=1' : next);
-    } catch (ex) { setErr(ex.message); }
+    } catch (ex) { setErr(t.msg(ex.message)); }
     setGBusy(false);
   };
   const ti = (forSignup) => (signup === forSignup ? 0 : -1);
@@ -77,69 +78,69 @@ export default function AuthForms() {
           <div className="au-logo">
             <img src="/images/logo-icon-white.png" alt="" />
             <b>El Medina</b>
-            <span>Achetez • Vendez • Trouvez</span>
+            <span>{t('Achetez • Vendez • Trouvez')}</span>
           </div>
-          <h2>Votre plateforme d’annonces <span className="hl">en Algérie</span></h2>
-          <p>Trouvez ce que vous cherchez, simplement et en toute confiance.</p>
+          <h2>{t('Votre plateforme d’annonces')} <span className="hl">{t('en Algérie')}</span></h2>
+          <p>{t('Trouvez ce que vous cherchez, simplement et en toute confiance.')}</p>
           <ul>
-            <li><Home size={26} />Annonces fiables</li>
-            <li><ShieldCheck size={26} />Sécurité garantie</li>
-            <li><Headphones size={26} />Support dédié</li>
+            <li><Home size={26} />{t('Annonces fiables')}</li>
+            <li><ShieldCheck size={26} />{t('Sécurité garantie')}</li>
+            <li><Headphones size={26} />{t('Support dédié')}</li>
           </ul>
-          <p className="au-brand-foot">Achetez · Vendez · Trouvez, partout en Algérie</p>
+          <p className="au-brand-foot">{t('Achetez · Vendez · Trouvez, partout en Algérie')}</p>
         </div>
       </aside>
 
       <div className="au-main">
         <div className={`au-tabs ${signup ? 'right' : ''}`} role="tablist">
           <span className="au-tab-ind" aria-hidden="true" />
-          <button type="button" role="tab" aria-selected={!signup} className={!signup ? 'on' : ''} onClick={() => setSignup(false)}><User size={22} fill="currentColor" /> Connexion</button>
-          <button type="button" role="tab" aria-selected={signup} className={signup ? 'on' : ''} onClick={() => setSignup(true)}><UserPlus size={22} /> Inscription</button>
+          <button type="button" role="tab" aria-selected={!signup} className={!signup ? 'on' : ''} onClick={() => setSignup(false)}><User size={22} fill="currentColor" /> {t('Connexion')}</button>
+          <button type="button" role="tab" aria-selected={signup} className={signup ? 'on' : ''} onClick={() => setSignup(true)}><UserPlus size={22} /> {t('Inscription')}</button>
         </div>
 
         <div className="au-viewport">
           <div className={`au-track ${signup ? 'signup' : ''}`}>
             {/* Connexion */}
             <form className="au-pane" onSubmit={onLogin} aria-hidden={signup}>
-              <h1>Bon retour ! <span className="wave">👋</span></h1>
-              <p className="au-sub">Connectez-vous à votre compte</p>
-              <Field icon={Mail} label="Adresse e-mail ou nom d’utilisateur" required autoComplete="username" value={l.login} onChange={(e) => setL({ ...l, login: e.target.value })} tabIndex={ti(false)} />
-              <Field icon={Lock} type="password" label="Mot de passe" required autoComplete="current-password" value={l.password} onChange={(e) => setL({ ...l, password: e.target.value })} tabIndex={ti(false)} />
+              <h1>{t('Bon retour !')} <span className="wave">👋</span></h1>
+              <p className="au-sub">{t('Connectez-vous à votre compte')}</p>
+              <Field icon={Mail} label={t('Adresse e-mail ou nom d’utilisateur')} required autoComplete="username" value={l.login} onChange={(e) => setL({ ...l, login: e.target.value })} tabIndex={ti(false)} />
+              <Field icon={Lock} type="password" label={t('Mot de passe')} required autoComplete="current-password" value={l.password} onChange={(e) => setL({ ...l, password: e.target.value })} tabIndex={ti(false)} />
               <div className="au-row">
-                <label><input type="checkbox" defaultChecked tabIndex={ti(false)} /> Se souvenir de moi</label>
-                <button type="button" className="au-link" tabIndex={ti(false)} onClick={() => setInfo('Contactez-nous via la page Contact pour réinitialiser votre mot de passe.')}>Mot de passe oublié ?</button>
+                <label><input type="checkbox" defaultChecked tabIndex={ti(false)} /> {t('Se souvenir de moi')}</label>
+                <button type="button" className="au-link" tabIndex={ti(false)} onClick={() => setInfo(t('Contactez-nous via la page Contact pour réinitialiser votre mot de passe.'))}>{t('Mot de passe oublié ?')}</button>
               </div>
               {!signup && info && <div className="msg ok">{info}</div>}
               {!signup && err && <div className="msg err">{err}</div>}
               <button className="au-submit" disabled={busy} tabIndex={ti(false)}>
-                {busy && !signup ? <Loader2 size={20} className="spin" /> : <>Se connecter <ArrowRight size={20} /></>}
+                {busy && !signup ? <Loader2 size={20} className="spin" /> : <>{t('Se connecter')} <ArrowRight size={20} /></>}
               </button>
-              <div className="au-or"><span>ou continuer avec</span></div>
-              <button type="button" className="au-google" onClick={google} disabled={gBusy} tabIndex={ti(false)}>{gBusy ? <Loader2 size={20} className="spin" /> : <GoogleIcon />} Continuer avec Google</button>
-              <p className="au-switch">Vous n’avez pas de compte ? <button type="button" onClick={() => setSignup(true)} tabIndex={ti(false)}>Créer un compte <ArrowRight size={17} /></button></p>
+              <div className="au-or"><span>{t('ou continuer avec')}</span></div>
+              <button type="button" className="au-google" onClick={google} disabled={gBusy} tabIndex={ti(false)}>{gBusy ? <Loader2 size={20} className="spin" /> : <GoogleIcon />} {t('Continuer avec Google')}</button>
+              <p className="au-switch">{t('Vous n’avez pas de compte ?')} <button type="button" onClick={() => setSignup(true)} tabIndex={ti(false)}>{t('Créer un compte')} <ArrowRight size={17} /></button></p>
             </form>
 
             {/* Inscription */}
             <form className="au-pane" onSubmit={onRegister} aria-hidden={!signup}>
-              <h1>Bienvenue ! <span className="wave">✨</span></h1>
-              <p className="au-sub">Créez votre compte gratuitement</p>
-              <Field icon={User} label="Nom d’utilisateur" required autoComplete="username" value={r.username} onChange={(e) => setR({ ...r, username: e.target.value })} tabIndex={ti(true)} />
-              <Field icon={Mail} type="email" label="Adresse e-mail" required autoComplete="email" value={r.email} onChange={(e) => setR({ ...r, email: e.target.value })} tabIndex={ti(true)} />
+              <h1>{t('Bienvenue !')} <span className="wave">✨</span></h1>
+              <p className="au-sub">{t('Créez votre compte gratuitement')}</p>
+              <Field icon={User} label={t('Nom d’utilisateur')} required autoComplete="username" value={r.username} onChange={(e) => setR({ ...r, username: e.target.value })} tabIndex={ti(true)} />
+              <Field icon={Mail} type="email" label={t('Adresse e-mail')} required autoComplete="email" value={r.email} onChange={(e) => setR({ ...r, email: e.target.value })} tabIndex={ti(true)} />
               <div className="au-field">
                 <Phone size={20} className="au-ic" />
                 <span className="au-prefix">+213</span>
-                <input inputMode="tel" placeholder="5 XX XX XX XX (facultatif)" aria-label="Téléphone" value={r.phone} onChange={(e) => setR({ ...r, phone: e.target.value })} tabIndex={ti(true)} />
+                <input inputMode="tel" placeholder={t('5 XX XX XX XX (facultatif)')} aria-label={t('Téléphone')} value={r.phone} onChange={(e) => setR({ ...r, phone: e.target.value })} tabIndex={ti(true)} />
               </div>
-              <Field icon={Lock} type="password" label="Mot de passe (8 caractères min.)" required minLength={8} autoComplete="new-password" value={r.password} onChange={(e) => setR({ ...r, password: e.target.value })} tabIndex={ti(true)} />
+              <Field icon={Lock} type="password" label={t('Mot de passe (8 caractères min.)')} required minLength={8} autoComplete="new-password" value={r.password} onChange={(e) => setR({ ...r, password: e.target.value })} tabIndex={ti(true)} />
               {signup && info && <div className="msg ok">{info}</div>}
               {signup && err && <div className="msg err">{err}</div>}
               <button className="au-submit" disabled={busy} tabIndex={ti(true)}>
-                {busy && signup ? <Loader2 size={20} className="spin" /> : <>Créer mon compte <ArrowRight size={20} /></>}
+                {busy && signup ? <Loader2 size={20} className="spin" /> : <>{t('Créer mon compte')} <ArrowRight size={20} /></>}
               </button>
-              <div className="au-or"><span>ou continuer avec</span></div>
-              <button type="button" className="au-google" onClick={google} disabled={gBusy} tabIndex={ti(true)}>{gBusy ? <Loader2 size={20} className="spin" /> : <GoogleIcon />} S’inscrire avec Google</button>
-              <p className="au-switch">Déjà inscrit ? <button type="button" onClick={() => setSignup(false)} tabIndex={ti(true)}>Se connecter <ArrowRight size={17} /></button></p>
-              <p className="au-terms">En créant un compte, vous acceptez nos <Link href="/confidentialite">conditions</Link> et notre <Link href="/confidentialite">politique de confidentialité</Link>.</p>
+              <div className="au-or"><span>{t('ou continuer avec')}</span></div>
+              <button type="button" className="au-google" onClick={google} disabled={gBusy} tabIndex={ti(true)}>{gBusy ? <Loader2 size={20} className="spin" /> : <GoogleIcon />} {t('S’inscrire avec Google')}</button>
+              <p className="au-switch">{t('Déjà inscrit ?')} <button type="button" onClick={() => setSignup(false)} tabIndex={ti(true)}>{t('Se connecter')} <ArrowRight size={17} /></button></p>
+              <p className="au-terms">{t('En créant un compte, vous acceptez nos')} <Link href="/confidentialite">{t('conditions')}</Link> {t('et notre')} <Link href="/confidentialite">{t('politique de confidentialité')}</Link>.</p>
             </form>
           </div>
         </div>

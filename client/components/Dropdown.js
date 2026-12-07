@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, Check, Search, X } from 'lucide-react';
+import { useApp } from './AppProvider';
 
 const norm = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
@@ -10,7 +11,8 @@ const norm = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
  * options : [{ value, label, icon?, hint? }]  (value '' = « tous »)
  * layout  : 'list' | 'grid'
  */
-export default function Dropdown({ icon: Icon, value, onChange, options, placeholder, searchable = false, searchPlaceholder = 'Rechercher…', layout = 'list', label, className = '' }) {
+export default function Dropdown({ icon: Icon, value, onChange, options, placeholder, searchable = false, searchPlaceholder, layout = 'list', label, className = '' }) {
+  const { t } = useApp();
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
   const [active, setActive] = useState(0);
@@ -20,7 +22,7 @@ export default function Dropdown({ icon: Icon, value, onChange, options, placeho
 
   const current = options.find((o) => o.value === value);
   const filtered = useMemo(
-    () => (q ? options.filter((o) => norm(`${o.label} ${o.hint || ''}`).includes(norm(q))) : options),
+    () => (q ? options.filter((o) => norm(`${o.label} ${o.alt || ''} ${o.hint || ''}`).includes(norm(q))) : options),
     [q, options],
   );
 
@@ -66,7 +68,7 @@ export default function Dropdown({ icon: Icon, value, onChange, options, placeho
           <span className={current?.value ? '' : 'ph'}>{current?.value ? current.label : placeholder}</span>
         </span>
         {current?.value ? (
-          <span className="dd-clear" role="button" tabIndex={-1} aria-label="Effacer" onClick={(e) => { e.stopPropagation(); onChange(''); }}><X size={14} /></span>
+          <span className="dd-clear" role="button" tabIndex={-1} aria-label={t('Effacer')} onClick={(e) => { e.stopPropagation(); onChange(''); }}><X size={14} /></span>
         ) : null}
         <ChevronDown size={18} className="dd-chev" />
       </button>
@@ -76,7 +78,7 @@ export default function Dropdown({ icon: Icon, value, onChange, options, placeho
           {searchable && (
             <div className="dd-search">
               <Search size={16} />
-              <input ref={inputRef} value={q} onChange={(e) => setQ(e.target.value)} placeholder={searchPlaceholder} aria-label={searchPlaceholder} />
+              <input ref={inputRef} value={q} onChange={(e) => setQ(e.target.value)} placeholder={searchPlaceholder || t('Rechercher…')} aria-label={searchPlaceholder || t('Rechercher…')} />
             </div>
           )}
           <ul className="dd-list" role="listbox" ref={listRef}>
@@ -99,7 +101,7 @@ export default function Dropdown({ icon: Icon, value, onChange, options, placeho
                 </li>
               );
             })}
-            {!filtered.length && <li className="dd-empty">Aucun résultat</li>}
+            {!filtered.length && <li className="dd-empty">{t('Aucun résultat')}</li>}
           </ul>
         </div>
       )}

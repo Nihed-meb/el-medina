@@ -2,8 +2,12 @@ import Link from 'next/link';
 import PageHero from '@/components/PageHero';
 import { PHOTOS } from '@/lib/photos';
 import { ArrowRight, Handshake, ShieldCheck, Rocket, Users } from 'lucide-react';
+import { getT } from '@/lib/i18n-server';
 
-export const metadata = { title: 'À propos' };
+export async function generateMetadata() {
+  const t = await getT();
+  return { title: t('À propos') };
+}
 
 const VALUES = [
   { icon: Handshake, title: 'Confiance', sub: 'et transparence' },
@@ -13,18 +17,19 @@ const VALUES = [
 ];
 
 
-export default function AProposPage() {
+export default async function AProposPage() {
+  const t = await getT();
   return (
     <div className="ab">
       <PageHero
         size="lg"
-        kicker="À propos de"
+        kicker={t('À propos de')}
         title="El Medina"
-        lead="Plus qu’un site d’annonces, une solution de confiance en Algérie."
+        lead={t('Plus qu’un site d’annonces, une solution de confiance en Algérie.')}
         image={PHOTOS.alger}
-        crumbs={[{ label: 'À propos' }]}
+        crumbs={[{ label: t('À propos') }]}
       >
-        <a href="#histoire" className="ab-cta">Découvrir notre histoire <span><ArrowRight size={16} /></span></a>
+        <a href="#histoire" className="ab-cta">{t('Découvrir notre histoire')} <span><ArrowRight size={16} /></span></a>
       </PageHero>
 
       <div className="container">
@@ -32,28 +37,24 @@ export default function AProposPage() {
         <section className="ab-story" id="histoire">
           <div className="ab-story-img">
             {/* Photo d'équipe (Unsplash) : remplacez PHOTOS.team dans lib/photos.js par une photo de votre agence */}
-            <img src={PHOTOS.team} alt="L’équipe El Medina au travail" />
+            <img src={PHOTOS.team} alt={t('L’équipe El Medina au travail')} />
           </div>
           <div>
-            <span className="ab-eyebrow">Notre histoire</span>
-            <h2>Une vision, un engagement</h2>
-            <p>
-              El Medina est née d’une vision simple : rendre l’achat, la vente et la location plus accessibles,
-              plus transparents et plus proches de vous. Grâce à une technologie moderne et une équipe passionnée,
-              nous vous accompagnons dans tous vos projets, partout en Algérie.
-            </p>
+            <span className="ab-eyebrow">{t('Notre histoire')}</span>
+            <h2>{t('Une vision, un engagement')}</h2>
+            <p>{t('El Medina est née d’une vision simple : rendre l’achat, la vente et la location plus accessibles, plus transparents et plus proches de vous. Grâce à une technologie moderne et une équipe passionnée, nous vous accompagnons dans tous vos projets, partout en Algérie.')}</p>
           </div>
         </section>
 
         {/* Valeurs */}
         <section className="ab-values">
-          <h2><span />Nos valeurs<span /></h2>
+          <h2><span />{t('Nos valeurs')}<span /></h2>
           <div className="ab-values-grid">
             {VALUES.map(({ icon: Icon, title, sub }) => (
               <div key={title}>
                 <Icon size={34} />
-                <b>{title}</b>
-                <small>{sub}</small>
+                <b>{t(title)}</b>
+                <small>{t(sub)}</small>
               </div>
             ))}
           </div>
@@ -62,13 +63,13 @@ export default function AProposPage() {
         {/* Engagement */}
         <section className="ab-engage">
           <div className="ab-engage-txt">
-            <span className="ab-eyebrow">Notre engagement</span>
-            <h2>Ensemble, construisons votre avenir</h2>
-            <p>Que vous cherchiez un logement, un véhicule, un emploi ou un service, El Medina est à vos côtés.</p>
-            <Link href="/contact" className="ab-cta">Nous contacter <span><ArrowRight size={16} /></span></Link>
+            <span className="ab-eyebrow">{t('Notre engagement')}</span>
+            <h2>{t('Ensemble, construisons votre avenir')}</h2>
+            <p>{t('Que vous cherchiez un logement, un véhicule, un emploi ou un service, El Medina est à vos côtés.')}</p>
+            <Link href="/contact" className="ab-cta">{t('Nous contacter')} <span><ArrowRight size={16} /></span></Link>
           </div>
           <div className="ab-engage-img">
-            <img src={PHOTOS.villaPool} alt="Villa moderne avec piscine" />
+            <img src={PHOTOS.villaPool} alt={t('Villa moderne avec piscine')} />
           </div>
         </section>
       </div>

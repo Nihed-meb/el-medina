@@ -5,14 +5,14 @@ import { useRouter } from 'next/navigation';
 import { useApp } from './AppProvider';
 
 export default function FavButton({ id, className = '' }) {
-  const { user, favorites, toggleFavorite } = useApp();
+  const { user, favorites, toggleFavorite, t } = useApp();
   const router = useRouter();
   const on = favorites.includes(id);
   return (
     <button
       type="button"
       className={`fav-btn ${on ? 'on' : ''} ${className}`}
-      aria-label={on ? 'Retirer des favoris' : 'Ajouter aux favoris'}
+      aria-label={on ? t('Retirer des favoris') : t('Ajouter aux favoris')}
       aria-pressed={on}
       onClick={(e) => {
         e.preventDefault();
