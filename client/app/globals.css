@@ -1993,14 +1993,3 @@ a.us-msg-mini:hover b, a.us-notif-mini:hover b { text-decoration: underline; }
 }
 /* flèches de la galerie : posées à gauche/droite de la photo, elles gardent leur sens */
 [dir='rtl'] .main-img .nav-arrow svg { transform: none; }
-
-/* Inscription : étape du code reçu par e-mail */
-.au-otp { align-items: stretch; text-align: center; }
-.au-otp-ic { width: 64px; height: 64px; margin: 0 auto 10px; border-radius: 50%; background: #fff4cc; color: var(--navy); display: grid; place-items: center; }
-.au-otp .au-sub b { color: var(--navy); word-break: break-all; }
-.au-otp-input { direction: ltr; width: 100%; max-width: 300px; margin: 18px auto 8px; height: 64px; text-align: center; font-size: 32px; font-weight: 800; letter-spacing: 12px; padding-left: 12px; color: var(--navy); border: 2px solid var(--line); border-radius: 14px; background: #fff; }
-.au-otp-input:focus { outline: none; border-color: var(--yellow); box-shadow: 0 0 0 4px rgba(255,194,14,.25); }
-.au-otp-hint { font-size: 13px; color: var(--muted); margin: 0 0 14px; }
-.au-otp-acts { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 16px; }
-.au-otp-acts button { background: none; border: 0; color: var(--blue); font-weight: 700; font-size: 14px; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; padding: 4px 0; }
-.au-otp-acts button:disabled { color: #98a2b3; cursor: default; }

@@ -1,5 +1,4 @@
 import './env.js';
-import crypto from 'node:crypto';
 import express from 'express';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
@@ -9,7 +8,6 @@ import { SUBCATEGORIES, FIELDS, WILAYA_COORDS, fieldsOf, subName, readAttrs, num
 import { registerAdmin } from './admin.js';
 import { upload, serveUploads, migrateDiskUploads, pruneUploads } from './files.js';
 import { registerInbox, notify, notifyAdmins, startConversation, unreadMessages, myConversations } from './inbox.js';
-import { mailEnabled, sendOtpMail } from './mail.js';
 import { applySecurity, checkConfig, sanitize, limits, errorHandler } from './security.js';
 
 checkConfig();
@@ -373,7 +371,7 @@ app.get('/api/agences/:id', (req, res) => {
 app.get('/api/faq', (_req, res) => res.json(db().faq));
 
 /* ---------- auth ---------- */
-app.post('/api/auth/register', limits.register, async (req, res) => {
+app.post('/api/auth/register', limits.register, (req, res) => {
   const username = str(req.body?.username, 40);
   const email = str(req.body?.email, 120).toLowerCase();
   const phone = str(req.body?.phone, 30);
@@ -381,86 +379,16 @@ app.post('/api/auth/register', limits.register, async (req, res) => {
   if (!/^[\p{L}\p{N}_.\- ]{3,40}$/u.test(username) || !isEmail(email) || password.length < MIN_PASSWORD || password.length > 128) {
     return res.status(400).json({ error: `Nom d’utilisateur (3 à 40 caractères), e-mail valide et mot de passe (${MIN_PASSWORD} caractères min.) requis` });
   }
-  if (taken(username, email)) return res.status(409).json({ error: 'Ce nom d’utilisateur ou cet e-mail est déjà utilisé' });
-  const passwordHash = bcrypt.hashSync(password, 12);
-  // Sans service d'e-mail configuré : création directe, comme avant.
-  if (!mailEnabled()) return res.status(201).json(createAccount({ username, email, phone, passwordHash }));
-  // Sinon : code à 6 chiffres envoyé par e-mail ; le compte n'est créé qu'après vérification.
-  const otps = pendingOtps();
-  const prev = otps.find((o) => o.email === email);
-  if (prev && Date.now() - Date.parse(prev.sentAt) < OTP_RESEND_MS) {
-    return res.status(429).json({ error: 'Patientez une minute avant de demander un nouveau code.' });
+  const users = db().users;
+  if (users.some((u) => u.username.toLowerCase() === username.toLowerCase() || u.email.toLowerCase() === email)) {
+    return res.status(409).json({ error: 'Ce nom d’utilisateur ou cet e-mail est déjà utilisé' });
   }
-  const code = String(crypto.randomInt(0, 1_000_000)).padStart(6, '0');
-  const entry = { id: prev?.id || nextId('otps'), email, username, phone, passwordHash, lang: lang(req), codeHash: hashCode(email, code), attempts: 0, sentAt: new Date().toISOString(), expiresAt: new Date(Date.now() + OTP_TTL_MS).toISOString() };
-  try {
-    await sendOtpMail({ to: email, name: username, code, lang: entry.lang });
-  } catch {
-    return res.status(502).json({ error: 'Impossible d’envoyer le code par e-mail pour le moment. Réessayez plus tard.' });
-  }
-  db().otps = [...otps.filter((o) => o.email !== email), entry];
-  save();
-  res.status(202).json({ otp: true, email });
-});
-
-/* ---------- code OTP d'inscription ---------- */
-const OTP_TTL_MS = 10 * 60 * 1000;
-const OTP_RESEND_MS = 60 * 1000;
-const OTP_MAX_ATTEMPTS = 5;
-const lang = (req) => (['fr', 'en', 'ar'].includes(req.body?.lang) ? req.body.lang : 'fr');
-const hashCode = (email, code) => crypto.createHmac('sha256', JWT_SECRET).update(`${email}:${code}`).digest('hex');
-/** Codes en attente encore valides (les expirés sont retirés au passage). */
-function pendingOtps() {
-  const d = db();
-  d.otps ||= [];
-  const now = Date.now();
-  const list = d.otps.filter((o) => Date.parse(o.expiresAt) > now);
-  if (list.length !== d.otps.length) { d.otps = list; save(); }
-  return list;
-}
-function taken(username, email) {
-  return db().users.some((u) => u.username.toLowerCase() === username.toLowerCase() || u.email.toLowerCase() === email);
-}
-function createAccount({ username, email, phone, passwordHash, emailVerified = false }) {
-  const u = { id: nextId('users'), username, name: username, email, phone, city: '', type: 'Particulier', passwordHash, favorites: [], createdAt: new Date().toISOString(), ...(emailVerified ? { emailVerified: true } : {}) };
-  db().users.push(u);
+  const u = { id: nextId('users'), username, name: username, email, phone, city: '', type: 'Particulier', passwordHash: bcrypt.hashSync(password, 12), favorites: [], createdAt: new Date().toISOString() };
+  users.push(u);
   save();
   notify(u.id, { type: 'welcome', title: 'Bienvenue sur El Medina !', body: 'Votre compte est prêt. Publiez votre première annonce gratuitement.', link: '/publier' });
   notifyAdmins({ type: 'user', key: 'new-users', title: `Nouvel inscrit : ${u.name}`, titleMany: (n) => `${n} nouveaux inscrits`, body: u.email, link: '/admin' });
-  return { token: sign(u), user: publicUser(u) };
-}
-
-app.post('/api/auth/register/verify', limits.auth, (req, res) => {
-  const email = str(req.body?.email, 120).toLowerCase();
-  const code = str(req.body?.code, 12).replace(/\s/g, '');
-  const entry = pendingOtps().find((o) => o.email === email);
-  if (!entry) return res.status(410).json({ error: 'Code expiré. Demandez un nouveau code.' });
-  const ok = /^\d{6}$/.test(code) && crypto.timingSafeEqual(Buffer.from(hashCode(email, code)), Buffer.from(entry.codeHash));
-  if (!ok) {
-    entry.attempts += 1;
-    if (entry.attempts >= OTP_MAX_ATTEMPTS) db().otps = db().otps.filter((o) => o !== entry);
-    save();
-    return res.status(400).json({ error: entry.attempts >= OTP_MAX_ATTEMPTS ? 'Trop d’essais. Recommencez l’inscription.' : 'Code incorrect.' });
-  }
-  db().otps = db().otps.filter((o) => o !== entry);
-  if (taken(entry.username, email)) { save(); return res.status(409).json({ error: 'Ce nom d’utilisateur ou cet e-mail est déjà utilisé' }); }
-  res.status(201).json(createAccount({ ...entry, emailVerified: true }));
-});
-
-app.post('/api/auth/register/resend', limits.forms, async (req, res) => {
-  const email = str(req.body?.email, 120).toLowerCase();
-  const entry = pendingOtps().find((o) => o.email === email);
-  if (!entry) return res.status(410).json({ error: 'Code expiré. Recommencez l’inscription.' });
-  if (Date.now() - Date.parse(entry.sentAt) < OTP_RESEND_MS) return res.status(429).json({ error: 'Patientez une minute avant de demander un nouveau code.' });
-  const code = String(crypto.randomInt(0, 1_000_000)).padStart(6, '0');
-  try {
-    await sendOtpMail({ to: email, name: entry.username, code, lang: lang(req) });
-  } catch {
-    return res.status(502).json({ error: 'Impossible d’envoyer le code par e-mail pour le moment. Réessayez plus tard.' });
-  }
-  Object.assign(entry, { codeHash: hashCode(email, code), attempts: 0, sentAt: new Date().toISOString(), expiresAt: new Date(Date.now() + OTP_TTL_MS).toISOString() });
-  save();
-  res.json({ otp: true, email });
+  res.status(201).json({ token: sign(u), user: publicUser(u) });
 });
 
 /* ---------- connexion Google (OAuth 2.0, fenêtre Google) ----------
