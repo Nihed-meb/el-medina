@@ -9,11 +9,10 @@ import { CatIcon } from '@/components/Icons';
 import Slider from '@/components/Slider';
 
 export default async function HomePage() {
-  const [wilayas, recent, types, featured, cats] = await Promise.all([
+  const [wilayas, recent, types, cats] = await Promise.all([
     apiGet('/api/wilayas', { fallback: [] }),
     apiGet('/api/annonces?limit=10&sort=recent', { fallback: { items: [], total: 0 } }),
     apiGet('/api/service-types', { fallback: [] }),
-    apiGet('/api/annonces?limit=10&featured=1', { fallback: { items: [], total: 0 } }),
     apiGet('/api/categories', { fallback: [] }),
   ]);
   // « Catégories en vedette » du site d'origine : 4 sous-catégories les plus fournies par catégorie.
@@ -81,20 +80,6 @@ export default async function HomePage() {
           </div>
         </div>
       </section>
-
-      {featured.items.length > 0 && (
-        <section className="section" style={{ paddingTop: 0 }}>
-          <div className="container">
-            <div className="section-head">
-              <h2 className="section-title">Annonces en vedette</h2>
-              <Link href="/annonces?sort=pertinent" className="btn btn-outline btn-sm">Tout voir <ArrowRight size={15} /></Link>
-            </div>
-            <Slider className="grid-5" label="Annonces en vedette">
-              {featured.items.map((a) => <AnnonceCard key={a.id} a={a} variant="listing" />)}
-            </Slider>
-          </div>
-        </section>
-      )}
 
       {showcase.length > 0 && (
         <section className="section home-cats" style={{ paddingTop: 0 }}>
