@@ -3,9 +3,9 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { User, UserPlus, Mail, Lock, Phone, Eye, EyeOff, Loader2, ArrowRight, ArrowLeft, Home, ShieldCheck, Headphones, MessageSquareText } from 'lucide-react';
+import { User, UserPlus, Mail, Lock, Phone, Eye, EyeOff, Loader2, ArrowRight, ArrowLeft, Home, ShieldCheck, Headphones, MailCheck } from 'lucide-react';
 import { useApp } from '@/components/AppProvider';
-import { apiGet, apiSend } from '@/lib/api';
+import { apiSend } from '@/lib/api';
 import { signInWithGoogle } from '@/lib/google';
 
 function Field({ icon: Icon, type = 'text', label, ...rest }) {
@@ -46,15 +46,13 @@ export default function AuthForms() {
   const [info, setInfo] = useState('');
   const [busy, setBusy] = useState(false);
   const [gBusy, setGBusy] = useState(false);
-  const [otp, setOtp] = useState(null); // { email, to } : code envoyé par SMS, en attente de saisie
-  const [smsOtp, setSmsOtp] = useState(false); // le serveur envoie un code par SMS : mobile obligatoire
+  const [otp, setOtp] = useState(null); // { email } : code envoyé, en attente de saisie
 
   useEffect(() => { if (sp.get('mode') === 'inscription') setSignup(true); }, [sp]);
   useEffect(() => { setInfo(''); setErr(''); }, [signup]);
-  useEffect(() => { apiGet('/api/auth/config', { fallback: {} }).then((c) => setSmsOtp(c?.otp === 'sms')); }, []);
 
   const done = (res) => {
-    if (res.otp) { setOtp({ email: res.email, to: res.to }); return; }
+    if (res.otp) { setOtp({ email: res.email }); return; }
     login(res.token, res.user);
     router.push(next);
   };
@@ -129,7 +127,7 @@ export default function AuthForms() {
 
             {/* Inscription : formulaire, puis code reçu par e-mail */}
             {otp ? (
-              <OtpStep email={otp.email} to={otp.to} onBack={() => setOtp(null)} onDone={(res) => { login(res.token, res.user); router.push(next); }} />
+              <OtpStep email={otp.email} onBack={() => setOtp(null)} onDone={(res) => { login(res.token, res.user); router.push(next); }} />
             ) : (
             <form className="au-pane" onSubmit={onRegister} aria-hidden={!signup}>
               <h1>{t('Bienvenue !')} <span className="wave">✨</span></h1>
@@ -139,7 +137,7 @@ export default function AuthForms() {
               <div className="au-field">
                 <Phone size={20} className="au-ic" />
                 <span className="au-prefix">+213</span>
-                <input inputMode="tel" placeholder={smsOtp ? t('5 XX XX XX XX (code envoyé par SMS)') : t('5 XX XX XX XX (facultatif)')} aria-label={t('Téléphone')} required={smsOtp} autoComplete="tel-national" value={r.phone} onChange={(e) => setR({ ...r, phone: e.target.value })} tabIndex={ti(true)} />
+                <input inputMode="tel" placeholder={t('5 XX XX XX XX (facultatif)')} aria-label={t('Téléphone')} value={r.phone} onChange={(e) => setR({ ...r, phone: e.target.value })} tabIndex={ti(true)} />
               </div>
               <Field icon={Lock} type="password" label={t('Mot de passe (8 caractères min.)')} required minLength={8} autoComplete="new-password" value={r.password} onChange={(e) => setR({ ...r, password: e.target.value })} tabIndex={ti(true)} />
               {signup && info && <div className="msg ok">{info}</div>}
@@ -161,7 +159,7 @@ export default function AuthForms() {
 }
 
 /** Étape 2 de l'inscription : saisie du code à 6 chiffres envoyé par e-mail. */
-function OtpStep({ email, to, onBack, onDone }) {
+function OtpStep({ email, onBack, onDone }) {
   const { t } = useApp();
   const [code, setCode] = useState('');
   const [err, setErr] = useState('');
@@ -185,16 +183,16 @@ function OtpStep({ email, to, onBack, onDone }) {
     setErr(''); setInfo('');
     try {
       await apiSend('/api/auth/register/resend', { body: { email, lang: t.lang }, auth: false });
-      setInfo(t('Un nouveau code vient de vous être envoyé par SMS.'));
+      setInfo(t('Un nouveau code vient de vous être envoyé.'));
       setWait(60);
     } catch (ex) { setErr(ex.message); }
   };
 
   return (
     <form className="au-pane au-otp" onSubmit={verify}>
-      <span className="au-otp-ic"><MessageSquareText size={30} /></span>
-      <h1>{t('Vérifiez votre téléphone')}</h1>
-      <p className="au-sub">{t('Nous avons envoyé un code à 6 chiffres par SMS au')} <b dir="ltr">{to}</b></p>
+      <span className="au-otp-ic"><MailCheck size={30} /></span>
+      <h1>{t('Vérifiez votre e-mail')}</h1>
+      <p className="au-sub">{t('Nous avons envoyé un code à 6 chiffres à')} <b dir="ltr">{email}</b></p>
       <input
         className="au-otp-input"
         inputMode="numeric"
@@ -207,7 +205,7 @@ function OtpStep({ email, to, onBack, onDone }) {
         value={code}
         onChange={(e) => setCode(e.target.value.replace(/[^0-9]/g, '').slice(0, 6))}
       />
-      <p className="au-otp-hint">{t('Le code est valable 10 minutes.')}</p>
+      <p className="au-otp-hint">{t('Le code est valable 10 minutes. Pensez à regarder dans vos courriers indésirables.')}</p>
       {info && <div className="msg ok">{info}</div>}
       {err && <div className="msg err" role="alert">{err}</div>}
       <button className="au-submit" disabled={busy || code.length !== 6}>

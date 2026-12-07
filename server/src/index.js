@@ -9,7 +9,7 @@ import { SUBCATEGORIES, FIELDS, WILAYA_COORDS, fieldsOf, subName, readAttrs, num
 import { registerAdmin } from './admin.js';
 import { upload, serveUploads, migrateDiskUploads, pruneUploads } from './files.js';
 import { registerInbox, notify, notifyAdmins, startConversation, unreadMessages, myConversations } from './inbox.js';
-import { smsEnabled, sendOtpSms, dzMobile, maskPhone } from './sms.js';
+import { mailEnabled, sendOtpMail } from './mail.js';
 import { applySecurity, checkConfig, sanitize, limits, errorHandler } from './security.js';
 
 checkConfig();
@@ -376,44 +376,38 @@ app.get('/api/faq', (_req, res) => res.json(db().faq));
 app.post('/api/auth/register', limits.register, async (req, res) => {
   const username = str(req.body?.username, 40);
   const email = str(req.body?.email, 120).toLowerCase();
-  let phone = str(req.body?.phone, 30);
+  const phone = str(req.body?.phone, 30);
   const password = typeof req.body?.password === 'string' ? req.body.password : '';
   if (!/^[\p{L}\p{N}_.\- ]{3,40}$/u.test(username) || !isEmail(email) || password.length < MIN_PASSWORD || password.length > 128) {
     return res.status(400).json({ error: `Nom d’utilisateur (3 à 40 caractères), e-mail valide et mot de passe (${MIN_PASSWORD} caractères min.) requis` });
   }
   if (taken(username, email)) return res.status(409).json({ error: 'Ce nom d’utilisateur ou cet e-mail est déjà utilisé' });
   const passwordHash = bcrypt.hashSync(password, 12);
-  // Sans service SMS configuré : création directe, comme avant (téléphone facultatif).
-  if (!smsEnabled()) return res.status(201).json(createAccount({ username, email, phone, passwordHash }));
-
-  // Sinon : numéro mobile obligatoire, code à 6 chiffres envoyé par SMS ; le compte n'est créé qu'après vérification.
-  const mobile = dzMobile(phone);
-  if (!mobile) return res.status(400).json({ error: 'Indiquez un numéro de mobile algérien valide (05, 06 ou 07) pour recevoir le code.' });
-  if (phoneTaken(mobile)) return res.status(409).json({ error: 'Ce numéro de téléphone est déjà utilisé par un autre compte.' });
-  phone = mobile;
+  // Sans service d'e-mail configuré : création directe, comme avant.
+  if (!mailEnabled()) return res.status(201).json(createAccount({ username, email, phone, passwordHash }));
+  // Sinon : code à 6 chiffres envoyé par e-mail ; le compte n'est créé qu'après vérification.
   const otps = pendingOtps();
-  const prev = otps.find((o) => o.email === email || o.phone === mobile);
+  const prev = otps.find((o) => o.email === email);
   if (prev && Date.now() - Date.parse(prev.sentAt) < OTP_RESEND_MS) {
     return res.status(429).json({ error: 'Patientez une minute avant de demander un nouveau code.' });
   }
-  const code = newCode();
+  const code = String(crypto.randomInt(0, 1_000_000)).padStart(6, '0');
   const entry = { id: prev?.id || nextId('otps'), email, username, phone, passwordHash, lang: lang(req), codeHash: hashCode(email, code), attempts: 0, sentAt: new Date().toISOString(), expiresAt: new Date(Date.now() + OTP_TTL_MS).toISOString() };
   try {
-    await sendOtpSms({ to: mobile, code, lang: entry.lang });
+    await sendOtpMail({ to: email, name: username, code, lang: entry.lang });
   } catch {
-    return res.status(502).json({ error: 'Impossible d’envoyer le SMS pour le moment. Réessayez plus tard.' });
+    return res.status(502).json({ error: 'Impossible d’envoyer le code par e-mail pour le moment. Réessayez plus tard.' });
   }
-  db().otps = [...otps.filter((o) => o !== prev), entry];
+  db().otps = [...otps.filter((o) => o.email !== email), entry];
   save();
-  res.status(202).json({ otp: true, email, to: maskPhone(mobile) });
+  res.status(202).json({ otp: true, email });
 });
 
-/* ---------- code OTP d'inscription (SMS) ---------- */
+/* ---------- code OTP d'inscription ---------- */
 const OTP_TTL_MS = 10 * 60 * 1000;
 const OTP_RESEND_MS = 60 * 1000;
 const OTP_MAX_ATTEMPTS = 5;
 const lang = (req) => (['fr', 'en', 'ar'].includes(req.body?.lang) ? req.body.lang : 'fr');
-const newCode = () => String(crypto.randomInt(0, 1_000_000)).padStart(6, '0');
 const hashCode = (email, code) => crypto.createHmac('sha256', JWT_SECRET).update(`${email}:${code}`).digest('hex');
 /** Codes en attente encore valides (les expirés sont retirés au passage). */
 function pendingOtps() {
@@ -427,9 +421,8 @@ function pendingOtps() {
 function taken(username, email) {
   return db().users.some((u) => u.username.toLowerCase() === username.toLowerCase() || u.email.toLowerCase() === email);
 }
-const phoneTaken = (mobile) => db().users.some((u) => u.phone && dzMobile(u.phone) === mobile);
-function createAccount({ username, email, phone, passwordHash, phoneVerified = false }) {
-  const u = { id: nextId('users'), username, name: username, email, phone, city: '', type: 'Particulier', passwordHash, favorites: [], createdAt: new Date().toISOString(), ...(phoneVerified ? { phoneVerified: true } : {}) };
+function createAccount({ username, email, phone, passwordHash, emailVerified = false }) {
+  const u = { id: nextId('users'), username, name: username, email, phone, city: '', type: 'Particulier', passwordHash, favorites: [], createdAt: new Date().toISOString(), ...(emailVerified ? { emailVerified: true } : {}) };
   db().users.push(u);
   save();
   notify(u.id, { type: 'welcome', title: 'Bienvenue sur El Medina !', body: 'Votre compte est prêt. Publiez votre première annonce gratuitement.', link: '/publier' });
@@ -451,8 +444,7 @@ app.post('/api/auth/register/verify', limits.auth, (req, res) => {
   }
   db().otps = db().otps.filter((o) => o !== entry);
   if (taken(entry.username, email)) { save(); return res.status(409).json({ error: 'Ce nom d’utilisateur ou cet e-mail est déjà utilisé' }); }
-  if (phoneTaken(entry.phone)) { save(); return res.status(409).json({ error: 'Ce numéro de téléphone est déjà utilisé par un autre compte.' }); }
-  res.status(201).json(createAccount({ ...entry, phoneVerified: true }));
+  res.status(201).json(createAccount({ ...entry, emailVerified: true }));
 });
 
 app.post('/api/auth/register/resend', limits.forms, async (req, res) => {
@@ -460,19 +452,16 @@ app.post('/api/auth/register/resend', limits.forms, async (req, res) => {
   const entry = pendingOtps().find((o) => o.email === email);
   if (!entry) return res.status(410).json({ error: 'Code expiré. Recommencez l’inscription.' });
   if (Date.now() - Date.parse(entry.sentAt) < OTP_RESEND_MS) return res.status(429).json({ error: 'Patientez une minute avant de demander un nouveau code.' });
-  const code = newCode();
+  const code = String(crypto.randomInt(0, 1_000_000)).padStart(6, '0');
   try {
-    await sendOtpSms({ to: entry.phone, code, lang: lang(req) });
+    await sendOtpMail({ to: email, name: entry.username, code, lang: lang(req) });
   } catch {
-    return res.status(502).json({ error: 'Impossible d’envoyer le SMS pour le moment. Réessayez plus tard.' });
+    return res.status(502).json({ error: 'Impossible d’envoyer le code par e-mail pour le moment. Réessayez plus tard.' });
   }
   Object.assign(entry, { codeHash: hashCode(email, code), attempts: 0, sentAt: new Date().toISOString(), expiresAt: new Date(Date.now() + OTP_TTL_MS).toISOString() });
   save();
-  res.json({ otp: true, email, to: maskPhone(entry.phone) });
+  res.json({ otp: true, email });
 });
-
-/** Le formulaire d'inscription sait ainsi si le numéro de mobile est obligatoire. */
-app.get('/api/auth/config', (_req, res) => res.json({ otp: smsEnabled() ? 'sms' : null }));
 
 /* ---------- connexion Google (OAuth 2.0, fenêtre Google) ----------
    Le navigateur obtient un jeton d'accès Google ; on vérifie auprès de Google qu'il a bien été émis
