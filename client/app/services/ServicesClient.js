@@ -4,7 +4,8 @@ import Link from 'next/link';
 import WilayaSelect from '@/components/WilayaSelect';
 import { useEffect, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { Search, MapPin, ChevronDown, Plus, Eye, LayoutGrid, ShieldCheck, Mail, Video, MessageSquare } from 'lucide-react';
+import { Search, MapPin, ChevronDown, Plus, Eye, LayoutGrid, ShieldCheck, Mail, Video, MessageSquare, Pencil, Trash2 } from 'lucide-react';
+import Confirm from '@/components/ConfirmDialog';
 import { CatIcon } from '@/components/Icons';
 import ContactModal from '@/components/ContactModal';
 import Slider from '@/components/Slider';
@@ -13,7 +14,10 @@ import { apiGet, apiSend } from '@/lib/api';
 
 export default function ServicesClient({ wilayas, types }) {
   const router = useRouter();
-  const { t } = useApp();
+  const { t, user } = useApp();
+  const [del, setDel] = useState(null);
+  const [delBusy, setDelBusy] = useState(false);
+  const [delErr, setDelErr] = useState('');
   const pathname = usePathname();
   const sp = useSearchParams();
   const [items, setItems] = useState(null);
@@ -80,7 +84,15 @@ export default function ServicesClient({ wilayas, types }) {
                   <span className="title" style={{ fontSize: 17 }}>{s.title}</span>
                   <span className="price">{t(s.priceLabel)}</span>
                   <div className="row"><span className="loc"><MapPin size={14} /> {t(s.city)}</span><span className="loc"><Eye size={14} /> {t('{n} vues', { n: s.views })}</span></div>
-                  <button className="btn btn-outline btn-block btn-sm" style={{ marginTop: 10 }} onClick={() => setContact(s)}><MessageSquare size={16} /> {t('Demander un devis')}</button>
+                  {user && user.id === s.ownerId ? (
+                    <div className="svc-owner">
+                      <span>{t('Votre service')}</span>
+                      <Link href="/mon-compte?tab=services" className="icon-act" title={t('Modifier')} aria-label={`${t('Modifier')} ${s.title}`}><Pencil size={16} /></Link>
+                      <button type="button" className="icon-act danger" title={t('Supprimer')} aria-label={`${t('Supprimer')} ${s.title}`} onClick={() => { setDelErr(''); setDel(s); }}><Trash2 size={16} /></button>
+                    </div>
+                  ) : (
+                    <button className="btn btn-outline btn-block btn-sm" style={{ marginTop: 10 }} onClick={() => setContact(s)}><MessageSquare size={16} /> {t('Demander un devis')}</button>
+                  )}
                 </div>
               </div>
             ))}
@@ -101,6 +113,17 @@ export default function ServicesClient({ wilayas, types }) {
         </section>
       </div>
 
+      {del && (
+        <Confirm title={t('Supprimer le service « {title} » ?', { title: del.title })} text={t('Le service disparaîtra de l’annuaire. Cette action est irréversible.')} busy={delBusy}
+          onClose={() => setDel(null)}
+          onOk={async () => {
+            setDelBusy(true); setDelErr('');
+            try { await apiSend(`/api/services/${del.id}`, { method: 'DELETE' }); setDel(null); reload(); }
+            catch (e) { setDelErr(e.message); } finally { setDelBusy(false); }
+          }}>
+          {delErr && <div className="msg err" role="alert">{delErr}</div>}
+        </Confirm>
+      )}
       {proposeOpen && <ProposeModal types={types} wilayas={wilayas} onClose={() => setProposeOpen(false)} onDone={reload} />}
       {contact && <ContactModal target={{ serviceId: contact.id }} title={contact.title} heading={t('Demander un devis')} defaultText={t('Bonjour, je souhaite un devis pour « {title} ».', { title: contact.title })} onClose={() => setContact(null)} />}
     </>

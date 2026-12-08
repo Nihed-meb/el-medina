@@ -1,12 +1,14 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { Fragment, useEffect, useState } from 'react';
 import { useApp } from '@/components/AppProvider';
-import { ChevronLeft, ChevronRight, MapPin, Clock, Gauge, Fuel, Phone, ShieldCheck, Ruler, BedDouble, Bath, FileText, Eye, Check, Flag, MessageSquare, Tag, Settings2, Briefcase, CalendarDays, Circle, Star, Truck, Repeat, Percent, Store, BadgeCheck } from 'lucide-react';
+import { ChevronLeft, ChevronRight, MapPin, Clock, Gauge, Fuel, Phone, ShieldCheck, Ruler, BedDouble, Bath, FileText, Eye, Check, Flag, MessageSquare, Tag, Settings2, Briefcase, CalendarDays, Circle, Star, Truck, Repeat, Percent, Store, BadgeCheck, Pencil, Trash2, RotateCcw, LayoutDashboard } from 'lucide-react';
 import FavButton from '@/components/FavButton';
 import ContactModal from '@/components/ContactModal';
-import { apiGet } from '@/lib/api';
+import { apiGet, apiSend } from '@/lib/api';
+import Confirm from '@/components/ConfirmDialog';
 import { BADGE, OPTIONS, imgSrc, priceParts, timeAgo, accountLabel, waLink, fmtDate, fmtNum } from '@/lib/format';
 import { Stars, MapBox, Reviews, ReportModal, ShareBar, WhatsAppIcon } from './Extras';
 import { rememberViewed } from '@/lib/recent';
@@ -23,8 +25,43 @@ const SHORT = {
 /** Valeur affichée d'un attribut (y compris les anciennes valeurs texte). */
 const show = (f, v, t) => (Array.isArray(v) ? v.map((x) => t(x)).join(', ') : `${typeof v === 'number' ? nf(v, t.lang) : t(v)}${f?.unit && typeof v === 'number' ? ` ${t(f.unit)}` : ''}`);
 
-export default function AnnonceDetail({ a }) {
+/** Panneau réservé au propriétaire : modifier, marquer vendu, supprimer. */
+function OwnerPanel({ a }) {
   const { t } = useApp();
+  const router = useRouter();
+  const [sold, setSold] = useState(!!a.sold);
+  const [ask, setAsk] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const online = (a.status || 'online') === 'online';
+  const toggleSold = async () => {
+    setErr('');
+    try { const r = await apiSend(`/api/annonces/${a.id}/sold`, { body: { sold: !sold } }); setSold(!!r.sold); router.refresh(); }
+    catch (e) { setErr(e.message); }
+  };
+  const remove = async () => {
+    setBusy(true); setErr('');
+    try { await apiSend(`/api/annonces/${a.id}`, { method: 'DELETE' }); router.replace('/mon-compte?tab=annonces'); }
+    catch (e) { setErr(e.message); setBusy(false); setAsk(false); }
+  };
+  return (
+    <div className="owner-panel">
+      <b><LayoutDashboard size={16} /> {t('C’est votre annonce')}</b>
+      <div className="owner-btns">
+        <Link href={`/publier?edit=${a.id}`} className="btn btn-outline btn-sm"><Pencil size={15} /> {t('Modifier')}</Link>
+        {online && <button type="button" className="btn btn-outline btn-sm" onClick={toggleSold}>{sold ? <><RotateCcw size={15} /> {t('Remettre en vente')}</> : <><BadgeCheck size={15} /> {t('Marquer comme vendu')}</>}</button>}
+        <button type="button" className="btn btn-danger-soft btn-sm" onClick={() => setAsk(true)}><Trash2 size={15} /> {t('Supprimer')}</button>
+      </div>
+      <Link href="/mon-compte?tab=annonces" className="owner-link">{t('Gérer toutes mes annonces')}</Link>
+      {err && <div className="msg err" role="alert">{err}</div>}
+      {ask && <Confirm title={t('Supprimer définitivement l’annonce « {title} » ?', { title: a.title })} text={t('Les photos, les avis et les statistiques associés seront aussi effacés. Cette action est irréversible.')} busy={busy} onOk={remove} onClose={() => setAsk(false)} />}
+    </div>
+  );
+}
+
+export default function AnnonceDetail({ a }) {
+  const { t, user } = useApp();
+  const mine = !!user && user.id === a.ownerId;
   const [idx, setIdx] = useState(0);
   const [tab, setTab] = useState('description');
   const [phone, setPhone] = useState(null);
@@ -97,7 +134,8 @@ export default function AnnonceDetail({ a }) {
             })}
           </div>
 
-          {!a.sold && (phone ? (
+          {mine && <OwnerPanel a={a} />}
+          {!mine && !a.sold && (phone ? (
             <div className="d-call">
               {/\d{6,}/.test(phone.replace(/\D/g, '')) ? (
                 <a href={`tel:${phone.replace(/[^\d+]/g, '')}`} className="btn btn-yellow btn-lg"><Phone size={18} /> {phone}</a>
@@ -107,12 +145,14 @@ export default function AnnonceDetail({ a }) {
           ) : (
             <button className="btn btn-yellow btn-lg btn-block" onClick={showPhone}><Phone size={18} /> {t('Afficher le numéro')}</button>
           ))}
-          <div style={{ display: 'flex', gap: 12, marginTop: 12 }}>
-            {!a.sold && <button className="btn btn-navy btn-lg" style={{ flex: 1 }} onClick={() => setMsgOpen(true)}><MessageSquare size={18} /> {t('Envoyer un message')}</button>}
-            <FavButton id={a.id} className="static" />
-          </div>
+          {!mine && (
+            <div style={{ display: 'flex', gap: 12, marginTop: 12 }}>
+              {!a.sold && <button className="btn btn-navy btn-lg" style={{ flex: 1 }} onClick={() => setMsgOpen(true)}><MessageSquare size={18} /> {t('Envoyer un message')}</button>}
+              <FavButton id={a.id} className="static" />
+            </div>
+          )}
           <ShareBar title={a.title} />
-          <button type="button" className="report-link" onClick={() => setReportOpen(true)}><Flag size={15} /> {t('Signaler un abus')}</button>
+          {!mine && <button type="button" className="report-link" onClick={() => setReportOpen(true)}><Flag size={15} /> {t('Signaler un abus')}</button>}
 
           {s && (
             <div className="seller-card">

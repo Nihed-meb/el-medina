@@ -503,6 +503,67 @@ app.delete('/api/services/:id', auth(), (req, res) => {
   save();
   res.json({ ok: true });
 });
+// Modifier un de ses services (la photo n'est remplacée que si une nouvelle est envoyée).
+app.put('/api/services/:id', auth(), limits.uploads, upload.single('image'), (req, res) => {
+  const s = db().services.find((x) => x.id === Number(req.params.id));
+  if (!s) return res.status(404).json({ error: 'Service introuvable' });
+  if (s.ownerId !== req.user.id) return res.status(403).json({ error: 'Non autorisé' });
+  const title = str(req.body?.title, 120), type = str(req.body?.type, 60), wilaya = str(req.body?.wilaya, 80);
+  if (!title || !SERVICE_TYPES.some((t) => t.slug === type) || !wilaya) return res.status(400).json({ error: 'Titre, type et wilaya sont obligatoires' });
+  Object.assign(s, { title, type, wilaya, city: str(req.body?.city, 80) || wilaya });
+  if (req.file) s.image = '/uploads/' + req.file.filename;
+  if (req.body?.removeImage === '1' && !req.file) s.image = null;
+  save();
+  res.json({ ...s, typeName: SERVICE_TYPES.find((t) => t.slug === s.type)?.name });
+});
+
+// Suppression groupée de ses annonces / services : { ids: [1, 2, 3] }.
+const readIds = (v) => (Array.isArray(v) ? [...new Set(v.map(Number).filter(Number.isInteger))].slice(0, 500) : []);
+app.post('/api/me/annonces/delete', auth(), (req, res) => {
+  const ids = new Set(readIds(req.body?.ids));
+  if (!ids.size) return res.status(400).json({ error: 'Aucune annonce sélectionnée' });
+  const d = db();
+  const gone = new Set(d.annonces.filter((a) => ids.has(a.id) && a.ownerId === req.user.id).map((a) => a.id));
+  d.annonces = d.annonces.filter((a) => !gone.has(a.id));
+  d.reviews = (d.reviews || []).filter((r) => !gone.has(r.annonceId));
+  save();
+  res.json({ ok: true, deleted: gone.size });
+});
+app.post('/api/me/services/delete', auth(), (req, res) => {
+  const ids = new Set(readIds(req.body?.ids));
+  if (!ids.size) return res.status(400).json({ error: 'Aucun service sélectionné' });
+  const d = db();
+  const before = d.services.length;
+  d.services = d.services.filter((s) => !(ids.has(s.id) && s.ownerId === req.user.id));
+  save();
+  res.json({ ok: true, deleted: before - d.services.length });
+});
+
+// Suppression définitive de son compte et de toutes ses données.
+app.delete('/api/auth/me', limits.auth, auth(), (req, res) => {
+  const u = req.user;
+  if (req.body?.confirm !== true) return res.status(400).json({ error: 'Confirmation manquante' });
+  if (!u.noPassword) {
+    const password = typeof req.body?.password === 'string' ? req.body.password : '';
+    if (!bcrypt.compareSync(password, u.passwordHash || '')) return res.status(400).json({ error: 'Mot de passe actuel incorrect' });
+  }
+  const d = db();
+  if (u.role === 'admin' && !d.users.some((x) => x.id !== u.id && x.role === 'admin' && !x.blocked)) {
+    return res.status(400).json({ error: 'Vous êtes le seul administrateur : nommez un autre administrateur avant de supprimer votre compte.' });
+  }
+  const id = u.id;
+  const mine = new Set(d.annonces.filter((a) => a.ownerId === id).map((a) => a.id));
+  d.users = d.users.filter((x) => x.id !== id);
+  d.users.forEach((x) => { if (x.favorites?.some((f) => mine.has(f))) x.favorites = x.favorites.filter((f) => !mine.has(f)); });
+  d.annonces = d.annonces.filter((a) => a.ownerId !== id);
+  d.services = d.services.filter((s) => s.ownerId !== id);
+  d.notifications = d.notifications.filter((n) => n.userId !== id);
+  d.alerts = (d.alerts || []).filter((a) => a.userId !== id);
+  d.reviews = (d.reviews || []).filter((r) => r.userId !== id && r.sellerId !== id && !mine.has(r.annonceId));
+  d.conversations = d.conversations.filter((c) => !c.userIds.includes(id));
+  save();
+  res.json({ ok: true });
+});
 app.put('/api/auth/password', limits.auth, auth(), (req, res) => {
   const current = typeof req.body?.current === 'string' ? req.body.current : '';
   const next = typeof req.body?.next === 'string' ? req.body.next : '';
@@ -514,6 +575,12 @@ app.put('/api/auth/password', limits.auth, auth(), (req, res) => {
   res.json({ ok: true });
 });
 app.get('/api/me/favorites', auth(), (req, res) => res.json(req.user.favorites));
+// Vider tous ses favoris.
+app.delete('/api/me/favorites', auth(), (req, res) => {
+  req.user.favorites = [];
+  save();
+  res.json([]);
+});
 app.post('/api/me/favorites/:id', auth(), (req, res) => {
   const id = Number(req.params.id);
   const f = req.user.favorites;
