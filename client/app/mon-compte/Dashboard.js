@@ -6,7 +6,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import {
   LayoutDashboard, FileText, Wrench, Heart, MessageSquare, UserCog, Lock, LogOut, Plus, Eye, Clock, CheckCircle2,
   XCircle, Pencil, Trash2, ExternalLink, Mail, ShieldCheck, ArrowRight, Sparkles, Bell, BellRing, ArrowUpCircle, BadgeCheck, RotateCcw, Search,
-  AlertTriangle, UserX, CheckSquare, Database, HeartOff,
+  AlertTriangle, UserX, CheckSquare, Database, HeartOff, ChevronDown,
 } from 'lucide-react';
 import { useApp } from '@/components/AppProvider';
 import AnnonceCard from '@/components/AnnonceCard';
@@ -98,7 +98,8 @@ export default function Dashboard() {
   // Recharge aussi quand un nouveau message ou une notification arrive.
   useEffect(() => { if (user) load(); }, [user, favorites.length, inbox.messages, inbox.notifications, load]);
 
-  const go = (k) => router.push(k === 'dashboard' ? pathname : `${pathname}?tab=${k}`, { scroll: false });
+  const [navOpen, setNavOpen] = useState(false);
+  const go = (k) => { setNavOpen(false); router.push(k === 'dashboard' ? pathname : `${pathname}?tab=${k}`, { scroll: false }); };
   const doLogout = () => { leaving.current = true; logout(); router.push('/'); };
 
   if (!user || !data) return <div className="container empty" style={{ padding: 80 }}>{error || t('Chargement de votre espace…')}</div>;
@@ -116,16 +117,23 @@ export default function Dashboard() {
     ['securite', 'Sécurité et compte', Lock],
   ];
   const props = { data, load, go, user, say };
+  const cur = NAV.find(([k]) => k === tab) || NAV[0];
+  const CurIcon = cur[2];
 
   return (
     <div className="us">
       <div className="us-wrap">
-        <aside className="admin-side us-side" aria-label={t('Menu de mon espace')}>
+        <aside className={`admin-side us-side ${navOpen ? 'nav-open' : ''}`} aria-label={t('Menu de mon espace')}>
           <div className="us-profile">
             <span className="av">{user.avatar ? <img src={user.avatar} alt="" referrerPolicy="no-referrer" /> : (user.name || user.username || 'U')[0].toUpperCase()}</span>
             <div><b>{user.name}</b><small>{t(user.type || 'Particulier')} · {t('depuis {y}', { y: new Date(user.createdAt).getFullYear() })}</small></div>
           </div>
-          <nav>
+          <button type="button" className="side-toggle" aria-expanded={navOpen} aria-controls="us-nav" onClick={() => setNavOpen((o) => !o)}>
+            <CurIcon size={18} aria-hidden="true" /> <span>{t(cur[1])}</span>
+            {inbox.messages + inbox.notifications > 0 && !navOpen && <span className="badge">{inbox.messages + inbox.notifications}</span>}
+            <span className="side-toggle-more">{t('Menu')} <ChevronDown size={16} aria-hidden="true" /></span>
+          </button>
+          <nav id="us-nav">
             {NAV.map(([k, label, Icon, n, alert]) => (
               <button key={k} type="button" className={tab === k ? 'on' : ''} aria-current={tab === k ? 'page' : undefined} onClick={() => go(k)}>
                 <Icon size={18} aria-hidden="true" /> {t(label)}

@@ -1,9 +1,9 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { BarChart3, LayoutDashboard, FileText, Wrench, Users, Building2, Mail, Bell, HelpCircle, Settings, ShieldCheck, LogOut, ExternalLink } from 'lucide-react';
+import { BarChart3, LayoutDashboard, FileText, Wrench, Users, Building2, Mail, Bell, HelpCircle, Settings, ShieldCheck, LogOut, ExternalLink, ChevronDown } from 'lucide-react';
 import { adminApi } from '@/lib/adminApi';
 import StatsSection from './StatsSection';
 import { Dashboard, Annonces, Services, UsersSection, Agences, Contacts, Newsletter, Faq, SettingsSection } from './sections';
@@ -28,6 +28,26 @@ export default function AdminClient() {
   const tab = sp.get('tab') || 'dashboard';
   const [me, setMe] = useState(null);
   const [counts, setCounts] = useState({});
+  const [navOpen, setNavOpen] = useState(false);
+  const mainRef = useRef(null);
+
+  // Téléphone : chaque cellule reçoit le titre de sa colonne (data-label) pour l'affichage en cartes.
+  useEffect(() => {
+    const root = mainRef.current;
+    if (!root) return;
+    const apply = () => root.querySelectorAll('table.admin-table').forEach((tb) => {
+      const heads = [...tb.querySelectorAll('thead th')].map((th) => th.textContent.trim());
+      if (!heads.length) return;
+      tb.querySelectorAll('tbody tr').forEach((tr) => [...tr.children].forEach((td, i) => {
+        const l = heads[i] || '';
+        if (td.getAttribute('data-label') !== l) td.setAttribute('data-label', l);
+      }));
+    });
+    apply();
+    const mo = new MutationObserver(apply);
+    mo.observe(root, { childList: true, subtree: true });
+    return () => mo.disconnect();
+  });
 
   // Vérifie la session auprès de l'API (redirige vers /admin/connexion si invalide)
   useEffect(() => { adminApi('/api/admin/me').then(setMe).catch(() => {}); }, []);
@@ -45,8 +65,11 @@ export default function AdminClient() {
 
   if (!me) return <div className="admin-loading">Vérification de la session…</div>;
 
-  const go = (k) => router.push(`${pathname}?tab=${k}`, { scroll: false });
-  const Section = (NAV.find(([k]) => k === tab) || NAV[0])[3];
+  const go = (k) => { setNavOpen(false); router.push(`${pathname}?tab=${k}`, { scroll: false }); };
+  const cur = NAV.find(([k]) => k === tab) || NAV[0];
+  const Section = cur[3];
+  const CurIcon = cur[2];
+  const pending = Object.values(counts).reduce((n, x) => n + (x || 0), 0);
 
   return (
     <>
@@ -59,8 +82,13 @@ export default function AdminClient() {
         </div>
       </header>
       <div className="admin">
-        <nav className="admin-side" aria-label="Menu administrateur">
+        <nav className={`admin-side ${navOpen ? 'nav-open' : ''}`} aria-label="Menu administrateur">
           <div className="title"><ShieldCheck size={20} /> Espace admin</div>
+          <button type="button" className="side-toggle" aria-expanded={navOpen} onClick={() => setNavOpen((o) => !o)}>
+            <CurIcon size={18} aria-hidden="true" /> <span>{cur[1]}</span>
+            {pending > 0 && !navOpen && <span className="badge">{pending}</span>}
+            <span className="side-toggle-more">Menu <ChevronDown size={16} aria-hidden="true" /></span>
+          </button>
           {NAV.map(([k, label, Icon]) => (
             <button key={k} className={tab === k ? 'on' : ''} onClick={() => go(k)}>
               <Icon size={18} /> {label}
@@ -68,7 +96,7 @@ export default function AdminClient() {
             </button>
           ))}
         </nav>
-        <div className="admin-main">
+        <div className="admin-main" ref={mainRef}>
           <Section go={go} onChange={refreshCounts} me={me} />
         </div>
       </div>

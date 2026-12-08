@@ -882,4 +882,5 @@ add({
   "Votre service": ["خدمتك", "Your service"],
   "Précédent": ["السابق", "Previous"],
   "Types de services": ["أنواع الخدمات", "Service types"],
+  "Menu": ["القائمة", "Menu"],
 });
