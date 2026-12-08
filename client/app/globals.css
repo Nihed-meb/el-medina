@@ -2163,3 +2163,38 @@ a.us-msg-mini:hover b, a.us-notif-mini:hover b { text-decoration: underline; }
   .faq-layout > div { order: 2; }
   .faq-layout > aside > .help-box { order: 3; margin-top: 0; }
 }
+
+/* En-tête : espace régulier entre logo, menu et icônes (favoris, notifications…) */
+@media (min-width: 981px) {
+  .site-header > .container { gap: 26px; }
+  .site-header .hd-actions { gap: 10px; }
+  .site-header .main-nav ul { gap: 2px; }
+  .main-nav a, .main-nav button { padding: 10px 10px; }
+  .site-header .logo .tagline { letter-spacing: .08em; }
+  /* compte : icône seule (le nom faisait déborder l'en-tête) */
+  .site-header .hd-login .txt { display: none; }
+  .site-header .hd-login { width: 44px; padding: 0; justify-content: center; }
+}
+/* écrans moyens : on compacte pour que rien ne se chevauche */
+@media (min-width: 981px) and (max-width: 1340px) {
+  .site-header > .container { gap: 22px; }
+  .site-header .logo .tagline { display: none; }
+  .site-header .hd-publish .txt { display: none; }
+  .site-header .hd-publish { width: 44px; padding: 0; justify-content: center; }
+  .main-nav a, .main-nav button { padding: 10px 9px; font-size: 14.5px; }
+}
+@media (min-width: 981px) and (max-width: 1100px) {
+  .site-header .logo .name { display: none; }
+  .site-header > .container { gap: 16px; }
+  .main-nav a, .main-nav button { padding: 10px 8px; font-size: 14px; }
+  .site-header .hd-actions { gap: 8px; }
+}
+/* téléphone : un peu plus d'air entre le logo et les icônes */
+@media (max-width: 560px) {
+  .site-header > .container { gap: 12px; }
+  .site-header .logo { gap: 8px; min-width: 0; }
+  .site-header .logo img { height: 34px; }
+  .site-header .logo .name { font-size: 17px; }
+  .site-header .hd-actions { gap: 8px; }
+  .site-header .hd-icon, .site-header .hd-actions .hd-publish { width: 42px; height: 42px; }
+}

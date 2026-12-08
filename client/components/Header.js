@@ -116,7 +116,7 @@ export default function Header() {
               {favorites.length > 0 && <span className="count" aria-hidden="true">{favorites.length}</span>}
             </Link>
             {user && <NotifBell />}
-            <Link href={user ? '/mon-compte' : '/connexion'} className="hd-login">
+            <Link href={user ? '/mon-compte' : '/connexion'} className="hd-login" aria-label={user ? `${t('Mon espace')} (${user.name})` : t('Se connecter')} title={user ? user.name : t('Se connecter')}>
               <User size={18} aria-hidden="true" />
               <span className="txt">{user ? user.name : t('Se connecter')}</span>
             </Link>
