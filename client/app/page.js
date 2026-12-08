@@ -10,7 +10,8 @@ import Slider from '@/components/Slider';
 import RecentlyViewed from '@/components/RecentlyViewed';
 import { getT } from '@/lib/i18n-server';
 
-export default async function HomePage() {
+export default async function HomePage({ searchParams }) {
+  const deleted = (await searchParams)?.compte === 'supprime';
   const [wilayas, recent, types, cats, t] = await Promise.all([
     apiGet('/api/wilayas', { fallback: [] }),
     apiGet('/api/annonces?limit=10&sort=recent', { fallback: { items: [], total: 0 } }),
@@ -26,6 +27,7 @@ export default async function HomePage() {
 
   return (
     <>
+      {deleted && <div className="container"><div className="msg ok" role="status" style={{ margin: '16px 0 0' }}>{t('Votre compte a bien été supprimé. Merci d’avoir utilisé El Medina.')}</div></div>}
       <section className="hero">
         <div className="hero-clip" aria-hidden="true" />
         <div className="container">
