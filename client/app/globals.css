@@ -1084,7 +1084,7 @@ main:focus { outline: none; }
   .hd-actions { gap: 8px; }
   .hd-actions .hd-publish .txt { display: none; }
   .hd-actions .hd-publish { width: 44px; padding: 0; justify-content: center; }
-  .hd-mobile { display: flex; flex-direction: column; position: fixed; inset: 104px 0 0 0; background: #0b1f4d; padding: 14px 20px 30px; overflow-y: auto; gap: 2px; border-top: 1px solid rgba(255,255,255,.08); }
+  .hd-mobile { display: flex; flex-direction: column; position: fixed; inset: 104px 0 0 0; background: #0b1f4d; padding: 14px 20px 30px; overflow-y: auto; overscroll-behavior: contain; gap: 2px; border-top: 1px solid rgba(255,255,255,.08); }
   .hd-mobile > a { color: #fff; font-weight: 600; font-size: 17px; padding: 14px 6px; border-bottom: 1px solid rgba(255,255,255,.08); }
   .hd-mobile > a[aria-current='page'] { color: var(--yellow); }
   .hd-mobile-title { color: #93a0bf; font-size: 12.5px; text-transform: uppercase; letter-spacing: .1em; font-weight: 700; margin: 18px 6px 8px; }
@@ -2087,3 +2087,71 @@ a.us-msg-mini:hover b, a.us-notif-mini:hover b { text-decoration: underline; }
   .us-data li .btn { width: 100%; justify-content: center; }
   .modal.us-confirm { padding: 26px 20px 20px; }
 }
+
+/* =====================================================================
+   Corrections mobile / PC (carrousels fléchés, services, contact, dépôt)
+   ===================================================================== */
+/* carrousels : flèches précédent / suivant */
+.slider-frame { position: relative; display: flow-root; }
+.slider-arrow { display: none; }
+@media (max-width: 780px) {
+  .slider-arrow { display: grid; place-items: center; position: absolute; top: 50%; transform: translateY(-50%); z-index: 3; width: 36px; height: 36px; border-radius: 50%; border: 1px solid #e4e8f1; background: rgba(255,255,255,.96); color: var(--navy); box-shadow: 0 6px 16px rgba(11,31,77,.16); cursor: pointer; transition: opacity .2s; }
+  .slider-arrow.prev { inset-inline-start: -6px; }
+  .slider-arrow.next { inset-inline-end: -6px; }
+  .slider-arrow:disabled { opacity: 0; pointer-events: none; }
+  .slider-arrow:active { background: var(--yellow); }
+  /* bande des catégories (accueil) : flèches dans la carte, centrées sur les icônes */
+  .slider-frame:has(> .cat-strip) .slider-arrow { top: calc(50% + 14px); }
+  .slider-frame:has(> .cat-strip) .slider-arrow.prev { inset-inline-start: 4px; }
+  .slider-frame:has(> .cat-strip) .slider-arrow.next { inset-inline-end: 4px; }
+  .cat-strip.slider-track > * { flex-basis: 30%; max-width: 120px; }
+  .cat-strip.slider-track a { overflow-wrap: anywhere; }
+  /* largeur libre (puces de types de services) */
+  .slider-track.slide-auto > * { flex: 0 0 auto; max-width: none; }
+  .slider-frame:has(> .sv-types-slider) .slider-arrow { top: calc(50% - 3px); width: 32px; height: 32px; }
+  .sv-types-slider.slider-track { margin-top: 0; padding-inline: 40px; scroll-padding-inline: 40px; }
+  .slider-frame:has(> .sv-types-slider) .slider-arrow.prev { inset-inline-start: -8px; }
+  .slider-frame:has(> .sv-types-slider) .slider-arrow.next { inset-inline-end: -8px; }
+  .slider-frame:has(> .sv-types-slider)::before, .slider-frame:has(> .sv-types-slider)::after { content: ''; position: absolute; top: 0; bottom: 8px; width: 34px; z-index: 2; pointer-events: none; }
+  .slider-frame:has(> .sv-types-slider)::before { inset-inline-start: -16px; background: linear-gradient(to right, var(--bg) 40%, transparent); }
+  .slider-frame:has(> .sv-types-slider)::after { inset-inline-end: -16px; background: linear-gradient(to left, var(--bg) 40%, transparent); }
+  [dir='rtl'] .slider-frame:has(> .sv-types-slider)::before { background: linear-gradient(to left, var(--bg) 40%, transparent); }
+  [dir='rtl'] .slider-frame:has(> .sv-types-slider)::after { background: linear-gradient(to right, var(--bg) 40%, transparent); }
+
+  /* services : le filtre wilaya prend toute la largeur */
+  .sv-dir-head .search-bar.modern .sel { grid-column: 1 / -1; }
+  .sv-dir-head .search-bar.modern .dd-trigger { width: 100%; }
+
+  /* contact : espace entre « Informations » et le formulaire */
+  .ct-shell { gap: 18px; background: transparent; box-shadow: none; overflow: visible; }
+  .ct-shell > .ct-info { border-radius: 22px; }
+  .ct-shell > .ct-form { background: #fff; border-radius: 22px; box-shadow: 0 18px 44px rgba(11,31,77,.1); }
+
+  /* dépôt d'annonce */
+  .steps { gap: 6px; margin-bottom: 16px; }
+  .steps div { font-size: 12px; line-height: 1.3; text-align: center; }
+  .steps div::before { margin-bottom: 7px; }
+  .publish-card { padding: 22px 16px; margin-bottom: 40px; }
+  .publish-card h2 { font-size: 20px; margin-bottom: 16px; }
+  .publish-card .row-2 { grid-template-columns: 1fr; gap: 0; }
+  .publish-card .input, .publish-card .select, .publish-card .textarea { font-size: 16px; }
+  .publish-foot { position: sticky; bottom: 0; z-index: 4; background: #fff; margin: 22px -16px -22px; padding: 12px 16px; border-radius: 0 0 20px 20px; box-shadow: 0 -8px 20px rgba(11,31,77,.06); }
+  .publish-foot .btn-lg { padding: 13px 22px; font-size: 15px; }
+}
+.row-2 > * { min-width: 0; }
+.publish-card .cat-pick button { min-width: 0; }
+
+/* carte service sans photo : icône vidéo centrée au-dessus du texte */
+.svc-card .media.empty > div { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; }
+.svc-card .media.empty svg { display: block; margin: 0; }
+
+/* fenêtres : bouton de fermeture et défilement si le contenu est haut */
+.modal { max-height: calc(100dvh - 40px); overflow-y: auto; overscroll-behavior: contain; }
+.modal.modal-closable { position: relative; }
+.modal.modal-closable h3 { padding-inline-end: 40px; }
+.modal-x { position: absolute; top: 16px; inset-inline-end: 16px; width: 36px; height: 36px; border-radius: 50%; border: 0; background: #f1f4fa; color: #475467; display: grid; place-items: center; cursor: pointer; z-index: 1; }
+.modal-x:hover { background: #e3e9f5; color: var(--navy); }
+
+/* PC : en-tête aligné sur les mêmes marges gauche / droite que le contenu */
+.site-header > .container, .topbar .container { max-width: var(--container); }
+.modal input[type='file'] { max-width: 100%; font-size: 13px; }

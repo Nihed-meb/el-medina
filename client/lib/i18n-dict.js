@@ -880,4 +880,6 @@ add({
   "Sécurité et compte": ["الأمان والحساب", "Security & account"],
   "Votre compte a bien été supprimé. Merci d’avoir utilisé El Medina.": ["تم حذف حسابك. شكرًا لاستخدامك المدينة.", "Your account has been deleted. Thank you for using El Medina."],
   "Votre service": ["خدمتك", "Your service"],
+  "Précédent": ["السابق", "Previous"],
+  "Types de services": ["أنواع الخدمات", "Service types"],
 });

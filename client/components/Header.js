@@ -33,6 +33,17 @@ export default function Header() {
     return () => { document.removeEventListener('click', close); document.removeEventListener('keydown', esc); window.removeEventListener('scroll', scroll); };
   }, [open]);
   useEffect(() => { document.body.style.overflow = mobile ? 'hidden' : ''; }, [mobile]);
+  // Menu mobile : il occupe exactement l'espace sous l'en-tête, jusqu'au bas de l'écran
+  // (l'en-tête a un backdrop-filter : le menu reste en position absolue sous lui).
+  const hdRef = useRef(null);
+  const [menuTop, setMenuTop] = useState(null);
+  useEffect(() => {
+    if (!mobile) return;
+    const place = () => setMenuTop(Math.max(0, Math.round(hdRef.current?.getBoundingClientRect().bottom || 0)));
+    place();
+    window.addEventListener('resize', place);
+    return () => window.removeEventListener('resize', place);
+  }, [mobile]);
 
   if (pathname.startsWith('/admin')) return null;
 
@@ -68,7 +79,7 @@ export default function Header() {
         </div>
       </div>
 
-      <header className={`site-header ${scrolled ? 'scrolled' : ''}`}>
+      <header ref={hdRef} className={`site-header ${scrolled ? 'scrolled' : ''}`}>
         <div className="container">
           <Logo tagline={t('Achetez · Vendez · Trouvez')} homeLabel={t('El Medina — accueil')} />
 
@@ -120,7 +131,8 @@ export default function Header() {
         </div>
 
         {mobile && (
-          <nav className="hd-mobile" id="menu-mobile" aria-label={t('Menu mobile')}>
+          <nav className="hd-mobile" id="menu-mobile" aria-label={t('Menu mobile')}
+            style={menuTop != null ? { height: `calc(100dvh - ${menuTop}px)` } : undefined}>
             {user && (
               <div className="hd-mobile-account">
                 <Link href="/mon-compte"><User size={20} aria-hidden="true" /> {t('Mon espace')}</Link>

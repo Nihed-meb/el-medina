@@ -49,7 +49,7 @@ export default async function HomePage({ searchParams }) {
       </section>
 
       <div className="container">
-        <Slider className="card cat-strip" variant="tile" label="Catégories">
+        <Slider className="card cat-strip" variant="tile" label="Catégories" arrows dots={false}>
           {CATEGORIES.map((c) => (
             <Link key={c.slug} href={c.slug === 'services' ? '/services' : `/annonces?category=${c.slug}`}>
               <span className={`cat-ic ${c.warm ? 'warm' : ''}`}><CatIcon name={c.icon} /></span>
@@ -121,7 +121,7 @@ export default async function HomePage({ searchParams }) {
               <h2 className="section-title">{t('Services & professionnels')}</h2>
               <Link href="/services" className="btn btn-outline btn-sm"><span className="only-lg">{t('Voir l’annuaire')}</span><span className="only-sm">{t('Tout voir')}</span> <ArrowRight size={15} /></Link>
             </div>
-            <Slider className="hs-grid" variant="half" label="Services">
+            <Slider className="hs-grid" variant="half" label="Services" arrows>
               {types.map((ty) => (
                 <Link key={ty.slug} href={`/services?type=${ty.slug}`} className="hs-card">
                   <span className="ic"><CatIcon name={ty.icon} size={26} /></span>

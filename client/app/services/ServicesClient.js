@@ -4,7 +4,7 @@ import Link from 'next/link';
 import WilayaSelect from '@/components/WilayaSelect';
 import { useEffect, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { Search, MapPin, ChevronDown, Plus, Eye, LayoutGrid, ShieldCheck, Mail, Video, MessageSquare, Pencil, Trash2 } from 'lucide-react';
+import { Search, MapPin, ChevronDown, Plus, Eye, LayoutGrid, ShieldCheck, Mail, Video, MessageSquare, Pencil, Trash2, X } from 'lucide-react';
 import Confirm from '@/components/ConfirmDialog';
 import { CatIcon } from '@/components/Icons';
 import ContactModal from '@/components/ContactModal';
@@ -51,25 +51,18 @@ export default function ServicesClient({ wilayas, types }) {
       </section>
 
       <div className="container" style={{ paddingTop: 24 }}>
-        <div className="chips chips-scroll">
+        <Slider className="chips chips-scroll sv-types-slider" variant="auto" label="Types de services" arrows>
           <button className={`chip ${!type ? 'on' : ''}`} onClick={() => update({ type: '' })}><span className="ic"><LayoutGrid size={16} /></span> {t('Tous')}</button>
           {types.map((ty) => (
             <button key={ty.slug} className={`chip ${type === ty.slug ? 'on' : ''}`} onClick={() => update({ type: ty.slug })}>
               <span className="ic"><CatIcon name={ty.icon} size={16} /></span> {t(ty.name)}
             </button>
           ))}
-        </div>
+        </Slider>
 
         <section className="section">
           <div className="section-head">
             <h2 className="section-title">{t('Professionnels')} <span className="count">({items?.length ?? '…'})</span></h2>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <span className="muted">{t('Trier par')}</span>
-              <select className="select" style={{ width: 'auto', fontWeight: 600 }} value={sp.get('sort') || 'recent'} onChange={(e) => update({ sort: e.target.value })}>
-                <option value="recent">{t('Plus récents')}</option>
-                <option value="popular">{t('Plus consultés')}</option>
-              </select>
-            </div>
           </div>
 
           <Slider className="grid-4" label="Professionnels">
@@ -133,6 +126,11 @@ export default function ServicesClient({ wilayas, types }) {
 function ProposeModal({ types, wilayas, onClose, onDone }) {
   const { user, t } = useApp();
   const [state, setState] = useState(null);
+  useEffect(() => {
+    const k = (e) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
+  }, [onClose]);
   const submit = async (e) => {
     e.preventDefault();
     try {
@@ -145,8 +143,9 @@ function ProposeModal({ types, wilayas, onClose, onDone }) {
   };
   return (
     <div className="modal-back" onClick={onClose}>
-      <form className="modal" onClick={(e) => e.stopPropagation()} onSubmit={submit}>
-        <h3>{t('Proposer un service')}</h3>
+      <form className="modal modal-closable" role="dialog" aria-modal="true" aria-labelledby="sv-prop-t" onClick={(e) => e.stopPropagation()} onSubmit={submit}>
+        <button type="button" className="modal-x" aria-label={t('Fermer')} onClick={onClose}><X size={18} /></button>
+        <h3 id="sv-prop-t">{t('Proposer un service')}</h3>
         {!user ? (
           <>
             <p className="muted">{t('Connectez-vous pour publier votre service gratuitement.')}</p>
