@@ -2155,3 +2155,11 @@ a.us-msg-mini:hover b, a.us-notif-mini:hover b { text-decoration: underline; }
 /* PC : en-tête aligné sur les mêmes marges gauche / droite que le contenu */
 .site-header > .container, .topbar .container { max-width: var(--container); }
 .modal input[type='file'] { max-width: 100%; font-size: 13px; }
+
+/* Aide (téléphone) : « Besoin d'aide personnalisée ? » après les réponses */
+@media (max-width: 780px) {
+  .faq-layout > aside { display: contents; }
+  .faq-layout > aside > .faq-cats { order: 1; }
+  .faq-layout > div { order: 2; }
+  .faq-layout > aside > .help-box { order: 3; margin-top: 0; }
+}
