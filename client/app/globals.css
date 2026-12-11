@@ -2355,3 +2355,39 @@ a.us-msg-mini:hover b, a.us-notif-mini:hover b { text-decoration: underline; }
 .mm-foot .hd-publish.block .txt { display: inline; }
 .mm-body .hd-mobile-account { margin: 0 0 8px; }
 @media (min-width: 981px) { .mm-root { display: none; } }
+
+/* Fiche annonce sur téléphone : grande photo, miniatures en ligne dessous */
+@media (max-width: 760px) {
+  .detail { grid-template-columns: minmax(0, 1fr); gap: 18px; padding: 14px; }
+  .detail > * { min-width: 0; }
+  .gallery { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .thumbs { flex-direction: row; order: 2; overflow-x: auto; gap: 8px; padding-bottom: 2px; scrollbar-width: none; }
+  .thumbs::-webkit-scrollbar { display: none; }
+  .thumbs button { flex: 0 0 72px; }
+  .thumbs:has(button:only-child) { display: none; }
+  .main-img { aspect-ratio: 4 / 3; border-radius: 12px; }
+  .main-img .nav-arrow { width: 40px; height: 40px; }
+  .main-img .nav-arrow.l { left: 10px; } .main-img .nav-arrow.r { right: 10px; }
+}
+/* Interrupteurs inversés en arabe */
+[dir='rtl'] .switch input::after { left: auto; right: 3px; }
+[dir='rtl'] .switch input:checked::after { transform: translateX(-22px); }
+@media (max-width: 760px) {
+  .d-price { flex-wrap: wrap; row-gap: 2px; column-gap: 10px; font-size: 32px; }
+  .d-price small { white-space: nowrap; font-size: 14.5px; }
+  .d-attrs { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 10px; font-size: 14.5px; }
+  .d-attrs > div:first-child { grid-column: 1 / -1; flex-wrap: wrap; }
+  .d-attrs svg { flex: none; }
+}
+/* Aide sur téléphone : rubriques en une ligne de pastilles qui défile */
+@media (max-width: 780px) {
+  .faq-cats { display: flex; gap: 8px; overflow-x: auto; padding: 2px 0 8px; background: none; box-shadow: none; border: 0; scrollbar-width: none; margin-inline: -16px; padding-inline: 16px; }
+  .faq-cats::-webkit-scrollbar { display: none; }
+  .faq-cats button { width: auto; flex: none; gap: 8px; padding: 9px 14px; font-size: 14px; background: #fff; border: 1px solid var(--line); white-space: nowrap; }
+  .faq-cats button.on { background: var(--navy); border-color: var(--navy); color: #fff; }
+  .faq-cats button.on span { color: rgba(255,255,255,.75); }
+}
+/* Arabe : numéros et e-mails saisis restent de gauche à droite (pas d'inversion des chiffres) */
+[dir='rtl'] :is(input[type='tel'], input[type='email'], input[type='url'], input[inputmode='tel'], input[inputmode='numeric']) { direction: ltr; text-align: right; }
+[dir='rtl'] :is(input[type='tel'], input[type='email'])::placeholder { direction: rtl; }
+[dir='rtl'] a[href^='tel:'] { unicode-bidi: isolate; direction: ltr; }
