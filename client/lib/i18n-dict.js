@@ -884,3 +884,20 @@ add({
   "Types de services": ["أنواع الخدمات", "Service types"],
   "Menu": ["القائمة", "Menu"],
 });
+
+// Référencement : titres et descriptions des pages
+add({
+  "Algérie": ["الجزائر", "Algeria"],
+  "{cat} — annonces à {where}": ["{cat} — إعلانات في {where}", "{cat} — listings in {where}"],
+  "Petites annonces à {where}": ["إعلانات مبوبة في {where}", "Classified ads in {where}"],
+  "{cat} : toutes les annonces à {where} sur El Medina. Comparez les prix, contactez les vendeurs, publiez gratuitement.": ["{cat}: كل الإعلانات في {where} على المدينة. قارن الأسعار، تواصل مع البائعين وانشر مجانًا.", "{cat}: all listings in {where} on El Medina. Compare prices, contact sellers, post for free."],
+  "Toutes les petites annonces en Algérie : véhicules, immobilier, emploi, mode, électronique, maison… Recherche par wilaya et par prix, publication gratuite.": ["كل الإعلانات المبوبة في الجزائر: سيارات، عقارات، وظائف، أزياء، إلكترونيات، منزل… بحث حسب الولاية والسعر، والنشر مجاني.", "All classified ads in Algeria: vehicles, real estate, jobs, fashion, electronics, home… Search by wilaya and price, free posting."],
+  "Trouvez un professionnel près de chez vous en Algérie : ménage, déménagement, travaux, cours, réparation… Comparez et demandez un devis gratuit.": ["اعثر على محترف قريب منك في الجزائر: تنظيف، نقل أثاث، أشغال، دروس، تصليح… قارن واطلب عرض سعر مجاني.", "Find a professional near you in Algeria: cleaning, moving, renovation, lessons, repairs… Compare and request a free quote."],
+  "Découvrez El Medina : la plateforme algérienne de petites annonces gratuites qui rapproche acheteurs, vendeurs et professionnels dans les 58 wilayas.": ["اكتشف المدينة: المنصة الجزائرية للإعلانات المبوبة المجانية التي تقرّب بين المشترين والبائعين والمحترفين في 58 ولاية.", "Discover El Medina: the Algerian free classifieds platform bringing buyers, sellers and professionals together across all 58 wilayas."],
+  "Agences immobilières, concessionnaires et professionnels partenaires d’El Medina partout en Algérie : vitrines, annonces et contacts.": ["وكالات عقارية ووكلاء سيارات ومحترفون شركاء للمدينة في كل الجزائر: واجهات، إعلانات وجهات اتصال.", "Real estate agencies, dealerships and professional partners of El Medina across Algeria: showcases, listings and contacts."],
+  "Questions fréquentes sur El Medina : publier une annonce gratuite, modifier ou supprimer, prix, sécurité, comptes professionnels.": ["الأسئلة الشائعة حول المدينة: نشر إعلان مجاني، تعديله أو حذفه، الأسعار، الأمان، الحسابات المهنية.", "Frequently asked questions about El Medina: posting a free ad, editing or deleting it, prices, safety, business accounts."],
+  "Comment El Medina collecte, utilise et protège vos données personnelles, et comment exercer vos droits.": ["كيف تجمع المدينة بياناتك الشخصية وتستخدمها وتحميها، وكيف تمارس حقوقك.", "How El Medina collects, uses and protects your personal data, and how to exercise your rights."],
+  "Une question, un problème avec une annonce ou un partenariat ? Contactez l’équipe El Medina, nous répondons rapidement.": ["سؤال، مشكلة في إعلان أو شراكة؟ تواصل مع فريق المدينة، نرد بسرعة.", "A question, a problem with a listing or a partnership? Contact the El Medina team, we reply quickly."],
+  "{name}, {sector} à {city} : toutes ses annonces et ses coordonnées sur El Medina.": ["{name}، {sector} في {city}: كل إعلاناته ووسائل الاتصال به على المدينة.", "{name}, {sector} in {city}: all its listings and contact details on El Medina."],
+  "Toutes les annonces de {name} sur El Medina : {n} annonces en ligne, avis des acheteurs et contact.": ["كل إعلانات {name} على المدينة: {n} إعلان منشور، آراء المشترين ووسائل الاتصال.", "All listings by {name} on El Medina: {n} live listings, buyer reviews and contact."],
+});

@@ -1,3 +1,4 @@
+import { pageMeta, clip } from '@/lib/seo';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Check } from 'lucide-react';
@@ -8,7 +9,8 @@ import { getT } from '@/lib/i18n-server';
 export async function generateMetadata({ params }) {
   const { id } = await params;
   const [ag, t] = await Promise.all([apiGet(`/api/agences/${id}`, { fallback: null }), getT()]);
-  return { title: ag ? `${ag.name} — ${t('vitrine')}` : t('Agence introuvable') };
+  if (!ag) return { title: t('Agence introuvable'), robots: { index: false } };
+  return pageMeta({ title: `${ag.name} — ${t('vitrine')}`, description: clip(t('{name}, {sector} à {city} : toutes ses annonces et ses coordonnées sur El Medina.', { name: ag.name, sector: t(ag.sector), city: t(ag.city) })), path: `/agences/${ag.id}`, image: ag.logo || ag.cover || ag.image, lang: t.lang });
 }
 
 export default async function AgencePage({ params }) {

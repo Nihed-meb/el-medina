@@ -1,3 +1,4 @@
+import { pageMeta } from '@/lib/seo';
 import PageHero from '@/components/PageHero';
 import Link from 'next/link';
 import { AlertCircle } from 'lucide-react';
@@ -6,7 +7,7 @@ import { getT } from '@/lib/i18n-server';
 
 export async function generateMetadata() {
   const t = await getT();
-  return { title: t('Politique de confidentialité') };
+  return pageMeta({ title: t('Politique de confidentialité'), description: t('Comment El Medina collecte, utilise et protège vos données personnelles, et comment exercer vos droits.'), path: '/confidentialite', lang: t.lang });
 }
 
 const SECTIONS = [

@@ -1,3 +1,4 @@
+import { pageMeta } from '@/lib/seo';
 import Link from 'next/link';
 import PageHero from '@/components/PageHero';
 import { PHOTOS } from '@/lib/photos';
@@ -6,7 +7,7 @@ import { getT } from '@/lib/i18n-server';
 
 export async function generateMetadata() {
   const t = await getT();
-  return { title: t('À propos') };
+  return pageMeta({ title: t('À propos'), description: t('Découvrez El Medina : la plateforme algérienne de petites annonces gratuites qui rapproche acheteurs, vendeurs et professionnels dans les 58 wilayas.'), path: '/a-propos', lang: t.lang });
 }
 
 const VALUES = [

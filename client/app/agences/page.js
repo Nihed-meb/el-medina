@@ -1,3 +1,4 @@
+import { pageMeta } from '@/lib/seo';
 import { getT } from '@/lib/i18n-server';
 import PageHero from '@/components/PageHero';
 import { PHOTOS } from '@/lib/photos';
@@ -7,7 +8,7 @@ import { AgencyCard } from '@/components/AgenciesSection';
 
 export async function generateMetadata() {
   const t = await getT();
-  return { title: t('Nos agences et partenaires') };
+  return pageMeta({ title: t('Nos agences et partenaires'), description: t('Agences immobilières, concessionnaires et professionnels partenaires d’El Medina partout en Algérie : vitrines, annonces et contacts.'), path: '/agences', lang: t.lang });
 }
 
 export default async function AgencesPage() {

@@ -1,3 +1,4 @@
+import { PRIVATE } from '@/lib/seo';
 import { getT } from '@/lib/i18n-server';
 import { Suspense } from 'react';
 import { ShieldCheck, Users, Star } from 'lucide-react';
@@ -5,7 +6,7 @@ import AuthForms from './AuthForms';
 
 export async function generateMetadata() {
   const t = await getT();
-  return { title: t('Connexion / Inscription') };
+  return { title: t('Connexion / Inscription'), ...PRIVATE };
 }
 
 export default async function ConnexionPage() {

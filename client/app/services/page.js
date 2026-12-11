@@ -1,3 +1,4 @@
+import { pageMeta } from '@/lib/seo';
 import { Suspense } from 'react';
 import Link from 'next/link';
 import { Plus, Home, Building2, Car, Briefcase, ArrowRight } from 'lucide-react';
@@ -9,7 +10,7 @@ import ServicesClient from './ServicesClient';
 
 export async function generateMetadata() {
   const t = await getT();
-  return { title: t('Services et professionnels') };
+  return pageMeta({ title: t('Services et professionnels'), description: t('Trouvez un professionnel près de chez vous en Algérie : ménage, déménagement, travaux, cours, réparation… Comparez et demandez un devis gratuit.'), path: '/services', lang: t.lang });
 }
 
 // Raccourcis vers les annonces : l'essentiel, sans détour.

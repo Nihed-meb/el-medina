@@ -1,3 +1,4 @@
+import { pageMeta } from '@/lib/seo';
 import Link from 'next/link';
 import { Phone, Mail, Clock, MapPin, Headphones, Briefcase, ShieldAlert, HelpCircle, ArrowRight, Zap } from 'lucide-react';
 import { SITE } from '@/lib/format';
@@ -8,7 +9,7 @@ import { getT } from '@/lib/i18n-server';
 
 export async function generateMetadata() {
   const t = await getT();
-  return { title: t('Contactez-nous') };
+  return pageMeta({ title: t('Contactez-nous'), description: t('Une question, un problème avec une annonce ou un partenariat ? Contactez l’équipe El Medina, nous répondons rapidement.'), path: '/contact', lang: t.lang });
 }
 
 export default async function ContactPage() {

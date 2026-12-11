@@ -10,6 +10,9 @@ import Slider from '@/components/Slider';
 import RecentlyViewed from '@/components/RecentlyViewed';
 import { getT } from '@/lib/i18n-server';
 
+// Accueil : adresse canonique du site (les autres pages déclarent la leur).
+export const metadata = { alternates: { canonical: '/' } };
+
 export default async function HomePage({ searchParams }) {
   const deleted = (await searchParams)?.compte === 'supprime';
   const [wilayas, recent, types, cats, t] = await Promise.all([

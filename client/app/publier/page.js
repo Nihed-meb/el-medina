@@ -1,3 +1,4 @@
+import { PRIVATE } from '@/lib/seo';
 import { getT } from '@/lib/i18n-server';
 import { Suspense } from 'react';
 import { apiGet } from '@/lib/api';
@@ -5,7 +6,7 @@ import PublishWizard from './PublishWizard';
 
 export async function generateMetadata() {
   const t = await getT();
-  return { title: t('Déposer une annonce') };
+  return { title: t('Déposer une annonce'), ...PRIVATE };
 }
 
 export default async function PublierPage() {

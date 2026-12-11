@@ -1,3 +1,4 @@
+import { pageMeta, clip } from '@/lib/seo';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Store, Star, Eye, CalendarDays, MapPin, BadgeCheck, Circle } from 'lucide-react';
@@ -11,7 +12,8 @@ const load = (id) => apiGet(`/api/vendeurs/${id}`, { fallback: null });
 export async function generateMetadata({ params }) {
   const { id } = await params;
   const [v, t] = await Promise.all([load(id), getT()]);
-  return { title: v ? t('{name} — boutique El Medina', { name: v.name }) : t('Vendeur introuvable') };
+  if (!v) return { title: t('Vendeur introuvable'), robots: { index: false } };
+  return pageMeta({ title: t('{name} — boutique El Medina', { name: v.name }), description: clip(t('Toutes les annonces de {name} sur El Medina : {n} annonces en ligne, avis des acheteurs et contact.', { name: v.name, n: v.items?.length || 0 })), path: `/vendeur/${id}`, image: v.items?.[0]?.images?.[0], type: 'profile', lang: t.lang, absolute: true });
 }
 
 /** Boutique publique d'un vendeur : profil, note, statistiques et toutes ses annonces. */
