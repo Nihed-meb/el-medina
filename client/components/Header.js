@@ -3,7 +3,8 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
-import { ChevronDown, Heart, User, Plus, Phone, MapPin, Check, Menu, X, ShieldCheck, MessageSquare, Bell } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import { ChevronDown, ChevronRight, Heart, User, Plus, Phone, MapPin, Check, Menu, X, ShieldCheck, MessageSquare, Bell } from 'lucide-react';
 import Logo from './Logo';
 import NotifBell from './NotifBell';
 import { useApp } from './AppProvider';
@@ -32,18 +33,18 @@ export default function Header() {
     window.addEventListener('scroll', scroll, { passive: true });
     return () => { document.removeEventListener('click', close); document.removeEventListener('keydown', esc); window.removeEventListener('scroll', scroll); };
   }, [open]);
-  useEffect(() => { document.body.style.overflow = mobile ? 'hidden' : ''; }, [mobile]);
-  // Menu mobile : il occupe exactement l'espace sous l'en-tête, jusqu'au bas de l'écran
-  // (l'en-tête a un backdrop-filter : le menu reste en position absolue sous lui).
+  // Menu mobile : tiroir plein écran posé sur un fond assombri, rendu dans <body>
+  // (l'en-tête a un backdrop-filter). La page derrière est bloquée, y compris sur iPhone.
   const hdRef = useRef(null);
-  const [menuTop, setMenuTop] = useState(null);
   useEffect(() => {
     if (!mobile) return;
-    const place = () => setMenuTop(Math.max(0, Math.round(hdRef.current?.getBoundingClientRect().bottom || 0)));
-    place();
-    window.addEventListener('resize', place);
-    return () => window.removeEventListener('resize', place);
+    const y = window.scrollY;
+    const b = document.body.style;
+    const prev = { position: b.position, top: b.top, width: b.width, overflow: b.overflow };
+    Object.assign(b, { position: 'fixed', top: `-${y}px`, width: '100%', overflow: 'hidden' });
+    return () => { Object.assign(b, prev); window.scrollTo(0, y); };
   }, [mobile]);
+  const closeMobile = () => setMobile(false);
 
   if (pathname.startsWith('/admin')) return null;
 
@@ -130,29 +131,49 @@ export default function Header() {
           </div>
         </div>
 
-        {mobile && (
-          <nav className="hd-mobile" id="menu-mobile" aria-label={t('Menu mobile')}
-            style={menuTop != null ? { height: `calc(100dvh - ${menuTop}px)` } : undefined}>
-            {user && (
-              <div className="hd-mobile-account">
-                <Link href="/mon-compte"><User size={20} aria-hidden="true" /> {t('Mon espace')}</Link>
-                <Link href="/mon-compte?tab=messages"><MessageSquare size={20} aria-hidden="true" /> {t('Messagerie')}{inbox.messages > 0 && <span className="n">{inbox.messages}</span>}</Link>
-                <Link href="/mon-compte?tab=notifications"><Bell size={20} aria-hidden="true" /> {t('Notifications')}{inbox.notifications > 0 && <span className="n">{inbox.notifications}</span>}</Link>
+        {mobile && typeof document !== 'undefined' && createPortal(
+          <div className="mm-root" lang={lang}>
+            <button type="button" className="mm-backdrop" onClick={closeMobile} aria-label={t('Fermer le menu')} tabIndex={-1} />
+            <nav className="mm-panel" id="menu-mobile" aria-label={t('Menu mobile')} role="dialog" aria-modal="true">
+              <div className="mm-head">
+                <Logo homeLabel={t('El Medina — accueil')} />
+                <button type="button" className="mm-close" onClick={closeMobile} aria-label={t('Fermer le menu')}><X size={22} /></button>
               </div>
-            )}
-            {links.map(({ href, label }) => (
-              <Link key={href} href={href} aria-current={current(href)}>{label}</Link>
-            ))}
-            <span className="hd-mobile-title">{t('Catégories')}</span>
-            <div className="hd-mobile-cats">
-              {CATEGORIES.map((c) => (
-                <Link key={c.slug} href={c.slug === 'services' ? '/services' : `/annonces?category=${c.slug}`}>
-                  <CatIcon name={c.icon} /> {t(c.name)}
-                </Link>
-              ))}
-            </div>
-            <Link href="/publier" className="hd-publish block"><Plus size={18} strokeWidth={3} aria-hidden="true" /> {t('Publier une annonce')}</Link>
-          </nav>
+              <div className="mm-body">
+                {user && (
+                  <div className="hd-mobile-account">
+                    <Link href="/mon-compte" onClick={closeMobile}><User size={20} aria-hidden="true" /> {t('Mon espace')}</Link>
+                    <Link href="/mon-compte?tab=messages" onClick={closeMobile}><MessageSquare size={20} aria-hidden="true" /> {t('Messagerie')}{inbox.messages > 0 && <span className="n">{inbox.messages}</span>}</Link>
+                    <Link href="/mon-compte?tab=notifications" onClick={closeMobile}><Bell size={20} aria-hidden="true" /> {t('Notifications')}{inbox.notifications > 0 && <span className="n">{inbox.notifications}</span>}</Link>
+                  </div>
+                )}
+                <div className="mm-links">
+                  {links.map(({ href, label }) => (
+                    <Link key={href} href={href} aria-current={current(href)} onClick={closeMobile}>{label}<ChevronRight size={18} aria-hidden="true" className="mm-go" /></Link>
+                  ))}
+                  {!user && <Link href="/connexion" onClick={closeMobile}>{t('Se connecter')}<ChevronRight size={18} aria-hidden="true" className="mm-go" /></Link>}
+                </div>
+                <span className="hd-mobile-title">{t('Catégories')}</span>
+                <div className="hd-mobile-cats">
+                  {CATEGORIES.map((c) => (
+                    <Link key={c.slug} href={c.slug === 'services' ? '/services' : `/annonces?category=${c.slug}`} onClick={closeMobile}>
+                      <CatIcon name={c.icon} /> <span>{t(c.name)}</span>
+                    </Link>
+                  ))}
+                </div>
+                <span className="hd-mobile-title">{t('Langue')}</span>
+                <div className="mm-langs" role="group" aria-label={t('Langue')}>
+                  {LANGS.map((l) => (
+                    <button key={l.code} type="button" className={lang === l.code ? 'active' : ''} aria-pressed={lang === l.code} onClick={() => setLang(l.code)} lang={l.code}>{l.name}</button>
+                  ))}
+                </div>
+              </div>
+              <div className="mm-foot">
+                <Link href="/publier" className="hd-publish block" onClick={closeMobile}><Plus size={18} strokeWidth={3} aria-hidden="true" /> {t('Publier une annonce')}</Link>
+              </div>
+            </nav>
+          </div>,
+          document.body
         )}
       </header>
     </>

@@ -79,7 +79,7 @@ export default async function HomePage({ searchParams }) {
 
           <div className="card stats-bar" style={{ marginTop: 24, justifyContent: 'space-around' }}>
             <div className="s"><Clock size={30} /><div><b>{t('10 ans')}</b><span>{t('d’expérience')}</span></div></div>
-            <div className="s"><Search size={30} /><div><b>27 000</b><span>{t('recherches par jour')}</span></div></div>
+            <div className="s"><Search size={30} /><div><b>27&nbsp;000</b><span>{t('recherches par jour')}</span></div></div>
             <div className="s big"><MapPin size={24} /> {t('Toutes les wilayas')}</div>
             <div className="s big"><ShieldCheck size={24} /> {t('Votre confiance, notre priorité')}</div>
           </div>

@@ -17,13 +17,13 @@ const CUR = { fr: 'DA', en: 'DZD', ar: 'دج' };
 const MIL = { fr: 'millions', en: 'million', ar: 'مليون' };
 
 export function formatDA(n, lang = 'fr') {
-  return new Intl.NumberFormat(numLocale(lang)).format(n).replace(/ | /g, ' ') + ' ' + CUR[lang];
+  return new Intl.NumberFormat(numLocale(lang)).format(n).replace(/[\s ]/g, ' ') + ' ' + CUR[lang];
 }
 
 // 1 million (centime) = 10 000 DA
 export function millions(n, lang = 'fr') {
   const m = n / 10000;
-  return new Intl.NumberFormat(numLocale(lang), { maximumFractionDigits: 1 }).format(m) + ' ' + MIL[lang];
+  return new Intl.NumberFormat(numLocale(lang), { maximumFractionDigits: 1 }).format(m) + ' ' + MIL[lang];
 }
 
 export function priceParts(a, lang = 'fr') {
