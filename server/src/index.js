@@ -8,7 +8,7 @@ import { SUBCATEGORIES, FIELDS, WILAYA_COORDS, fieldsOf, subName, readAttrs, num
 import { registerAdmin } from './admin.js';
 import { upload, serveUploads, migrateDiskUploads, pruneUploads } from './files.js';
 import { registerInbox, notify, notifyAdmins, startConversation, unreadMessages, myConversations } from './inbox.js';
-import { applySecurity, checkConfig, sanitize, limits, errorHandler } from './security.js';
+import { applySecurity, checkConfig, sanitize, limits, errorHandler, botTrap, lockedFor, recordFail, clearFails, lockMessage, weakPassword } from './security.js';
 
 checkConfig();
 const PORT = process.env.PORT || 4000;
@@ -91,8 +91,9 @@ function auth(required = true) {
     const token = h.startsWith('Bearer ') ? h.slice(7) : null;
     if (token) {
       try {
-        const { sub } = jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] });
-        req.user = db().users.find((u) => u.id === sub && !u.blocked);
+        const { sub, tv = 0 } = jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] });
+        // tv = version des sessions : changer de mot de passe déconnecte tous les anciens appareils.
+        req.user = db().users.find((u) => u.id === sub && !u.blocked && (u.tv || 0) === tv);
         // Statut « en ligne » du vendeur : mis à jour au plus une fois par minute.
         if (req.user && (!req.user.lastSeen || Date.now() - new Date(req.user.lastSeen).getTime() > 60000)) {
           req.user.lastSeen = new Date().toISOString();
@@ -104,7 +105,7 @@ function auth(required = true) {
     next();
   };
 }
-const sign = (u) => jwt.sign({ sub: u.id }, JWT_SECRET, { expiresIn: '30d', algorithm: 'HS256' });
+const sign = (u) => jwt.sign({ sub: u.id, tv: u.tv || 0 }, JWT_SECRET, { expiresIn: '30d', algorithm: 'HS256' });
 const moderationOn = (u) => !!db().settings?.moderation && u.role !== 'admin';
 const isEmail = (e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e || '');
 
@@ -224,8 +225,8 @@ app.get('/api/annonces/:id', (req, res) => {
   res.json({ ...withMeta(a), seller: sellerOf(a), similar, featuredList, coords, preciseLocation: !!a.geo?.lat, fields: fieldsOf(a.category), rating: annonceRating(a.id) });
 });
 
-app.get('/api/annonces/:id/phone', (req, res) => {
-  const a = db().annonces.find((x) => x.id === Number(req.params.id));
+app.get('/api/annonces/:id/phone', limits.phone, (req, res) => {
+  const a = db().annonces.find((x) => x.id === Number(req.params.id) && isOnline(x));
   if (!a) return res.status(404).json({ error: 'Annonce introuvable' });
   const u = db().users.find((x) => x.id === a.ownerId);
   res.json({ phone: a.phone || u?.phone || 'Numéro non communiqué' });
@@ -371,7 +372,7 @@ app.get('/api/agences/:id', (req, res) => {
 app.get('/api/faq', (_req, res) => res.json(db().faq));
 
 /* ---------- auth ---------- */
-app.post('/api/auth/register', limits.register, (req, res) => {
+app.post('/api/auth/register', limits.register, botTrap, (req, res) => {
   const username = str(req.body?.username, 40);
   const email = str(req.body?.email, 120).toLowerCase();
   const phone = str(req.body?.phone, 30);
@@ -379,6 +380,8 @@ app.post('/api/auth/register', limits.register, (req, res) => {
   if (!/^[\p{L}\p{N}_.\- ]{3,40}$/u.test(username) || !isEmail(email) || password.length < MIN_PASSWORD || password.length > 128) {
     return res.status(400).json({ error: `Nom d’utilisateur (3 à 40 caractères), e-mail valide et mot de passe (${MIN_PASSWORD} caractères min.) requis` });
   }
+  const weak = weakPassword(password, { username, email });
+  if (weak) return res.status(400).json({ error: weak });
   const users = db().users;
   if (users.some((u) => u.username.toLowerCase() === username.toLowerCase() || u.email.toLowerCase() === email)) {
     return res.status(409).json({ error: 'Ce nom d’utilisateur ou cet e-mail est déjà utilisé' });
@@ -456,9 +459,20 @@ app.post('/api/auth/login', limits.auth, (req, res) => {
   const login = str(req.body?.login, 120).toLowerCase();
   const password = typeof req.body?.password === 'string' ? req.body.password.slice(0, 128) : '';
   const u = login && db().users.find((x) => x.username.toLowerCase() === login || x.email.toLowerCase() === login);
+  const locked = lockedFor(u);
+  if (locked) return res.status(429).json({ error: lockMessage(locked) });
   const ok = bcrypt.compareSync(password, u ? u.passwordHash : DUMMY_HASH);
-  if (!u || !ok) return res.status(401).json({ error: 'Identifiants incorrects' });
+  if (!u || !ok) {
+    const min = u ? recordFail(u) : 0;
+    if (u) save();
+    if (min) {
+      notify(u.id, { type: 'security', title: 'Tentatives de connexion bloquées', body: `Plusieurs mots de passe incorrects ont été saisis sur votre compte : il est bloqué ${min} minutes. Si ce n’était pas vous, changez votre mot de passe.`, link: '/mon-compte?tab=securite' });
+      return res.status(429).json({ error: lockMessage(min) });
+    }
+    return res.status(401).json({ error: 'Identifiants incorrects' });
+  }
   if (u.blocked) return res.status(403).json({ error: 'Ce compte a été suspendu. Contactez El Medina.' });
+  if (u.security?.fails || u.security?.locks) { clearFails(u); save(); }
   res.json({ token: sign(u), user: publicUser(u) });
 });
 
@@ -569,10 +583,15 @@ app.put('/api/auth/password', limits.auth, auth(), (req, res) => {
   const next = typeof req.body?.next === 'string' ? req.body.next : '';
   if (!req.user.noPassword && !bcrypt.compareSync(current, req.user.passwordHash)) return res.status(400).json({ error: 'Mot de passe actuel incorrect' });
   if (next.length < MIN_PASSWORD || next.length > 128) return res.status(400).json({ error: `Le nouveau mot de passe doit contenir au moins ${MIN_PASSWORD} caractères` });
+  const weak = weakPassword(next, req.user);
+  if (weak) return res.status(400).json({ error: weak });
   req.user.passwordHash = bcrypt.hashSync(next, 12);
   delete req.user.noPassword;
+  // Toutes les autres sessions (autres appareils, jeton volé) sont fermées ; celle-ci reçoit un nouveau jeton.
+  req.user.tv = (req.user.tv || 0) + 1;
+  clearFails(req.user);
   save();
-  res.json({ ok: true });
+  res.json({ ok: true, token: sign(req.user) });
 });
 app.get('/api/me/favorites', auth(), (req, res) => res.json(req.user.favorites));
 // Vider tous ses favoris.
@@ -596,7 +615,7 @@ app.post('/api/me/favorites/:id', auth(), (req, res) => {
 });
 
 /* ---------- messages / contact / newsletter / alertes ---------- */
-app.post('/api/messages', limits.forms, auth(false), (req, res) => {
+app.post('/api/messages', limits.forms, botTrap, auth(false), (req, res) => {
   const name = str(req.body?.name, 80), email = str(req.body?.email, 120).toLowerCase(), body = str(req.body?.body, 2000);
   const kind = req.body?.serviceId ? 'service' : 'annonce';
   const ref = kind === 'service' ? db().services.find((x) => x.id === Number(req.body.serviceId)) : db().annonces.find((x) => x.id === Number(req.body?.annonceId));
@@ -619,7 +638,7 @@ app.get('/api/annonces/:id/reviews', auth(false), (req, res) => {
   res.json({ ...annonceRating(id), items: list.map((r) => ({ ...publicReview(r), mine: !!req.user && r.userId === req.user.id })) });
 });
 
-app.post('/api/annonces/:id/reviews', limits.forms, auth(false), (req, res) => {
+app.post('/api/annonces/:id/reviews', limits.forms, botTrap, auth(false), (req, res) => {
   const a = db().annonces.find((x) => x.id === Number(req.params.id) && isOnline(x));
   if (!a) return res.status(404).json({ error: 'Annonce introuvable' });
   const rating = Number(req.body?.rating);
@@ -651,7 +670,7 @@ app.delete('/api/reviews/:id', auth(), (req, res) => {
 });
 
 const REPORT_REASONS = ['Arnaque ou fraude', 'Annonce en double', 'Mauvaise catégorie', 'Contenu interdit ou choquant', 'Produit déjà vendu', 'Autre'];
-app.post('/api/annonces/:id/report', limits.forms, auth(false), (req, res) => {
+app.post('/api/annonces/:id/report', limits.forms, botTrap, auth(false), (req, res) => {
   const a = db().annonces.find((x) => x.id === Number(req.params.id));
   if (!a) return res.status(404).json({ error: 'Annonce introuvable' });
   const reason = REPORT_REASONS.includes(req.body?.reason) ? req.body.reason : '';
@@ -670,7 +689,7 @@ ${message}` : ''}`, createdAt: new Date().toISOString(),
   res.status(201).json({ ok: true });
 });
 
-app.post('/api/contact', limits.forms, (req, res) => {
+app.post('/api/contact', limits.forms, botTrap, (req, res) => {
   const name = str(req.body?.name, 80), email = str(req.body?.email, 120), subject = str(req.body?.subject, 60), message = str(req.body?.message, 5000);
   if (!name || !isEmail(email) || !message) return res.status(400).json({ error: 'Nom, e-mail valide et message sont obligatoires' });
   db().contacts.push({ id: nextId('contacts'), name, email, subject: subject || 'Question', message: String(message).slice(0, 5000), createdAt: new Date().toISOString() });
@@ -679,7 +698,7 @@ app.post('/api/contact', limits.forms, (req, res) => {
   res.status(201).json({ ok: true });
 });
 
-app.post('/api/newsletter', limits.forms, (req, res) => {
+app.post('/api/newsletter', limits.forms, botTrap, (req, res) => {
   const email = str(req.body?.email, 120).toLowerCase();
   if (!isEmail(email)) return res.status(400).json({ error: 'E-mail invalide' });
   const list = db().newsletter;

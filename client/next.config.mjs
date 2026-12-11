@@ -4,6 +4,23 @@ const API_URL = process.env.API_URL || 'http://localhost:4000';
 const nextConfig = {
   // Dossier de build séparable (permet un build de vérification sans gêner « next dev »).
   distDir: process.env.NEXT_DIST_DIR || '.next',
+  poweredByHeader: false,
+  // En-têtes de sécurité sur toutes les réponses (la CSP, propre à chaque page, est posée par middleware.js).
+  async headers() {
+    return [{
+      source: '/:path*',
+      headers: [
+        { key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains' },
+        { key: 'X-Content-Type-Options', value: 'nosniff' },
+        { key: 'X-Frame-Options', value: 'DENY' },
+        { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+        { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()' },
+        // « allow-popups » : la fenêtre de connexion Google doit pouvoir répondre au site.
+        { key: 'Cross-Origin-Opener-Policy', value: 'same-origin-allow-popups' },
+        { key: 'X-DNS-Prefetch-Control', value: 'on' },
+      ],
+    }];
+  },
   async rewrites() {
     return [
       { source: '/api/:path*', destination: `${API_URL}/api/:path*` },

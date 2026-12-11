@@ -566,7 +566,7 @@ function Security({ user, data, load, say, onLogout, onSaved, onDeleted }) {
   const save = async (e) => {
     e.preventDefault();
     if (f.next !== f.confirm) return setMsg({ ok: false, t: t('Les deux mots de passe ne correspondent pas.') });
-    try { await apiSend('/api/auth/password', { method: 'PUT', body: { current: f.current, next: f.next } }); setMsg({ ok: true, t: first ? t('Mot de passe défini : vous pouvez aussi vous connecter avec votre e-mail.') : t('Mot de passe modifié.') }); setF({ current: '', next: '', confirm: '' }); onSaved(); }
+    try { const r = await apiSend('/api/auth/password', { method: 'PUT', body: { current: f.current, next: f.next } }); if (r?.token) localStorage.setItem('em_token', r.token); setMsg({ ok: true, t: first ? t('Mot de passe défini : vous pouvez aussi vous connecter avec votre e-mail.') : t('Mot de passe modifié.') }); setF({ current: '', next: '', confirm: '' }); onSaved(); }
     catch (err) { setMsg({ ok: false, t: err.message }); }
   };
   return (

@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { CheckCircle2, MessageSquare, Send, X } from 'lucide-react';
 import { useApp } from './AppProvider';
 import { apiSend } from '@/lib/api';
+import { useBotGuard } from '@/lib/botguard';
 
 /**
  * Premier message à un vendeur / prestataire.
@@ -12,6 +13,7 @@ import { apiSend } from '@/lib/api';
  */
 export default function ContactModal({ target, title, heading, defaultText = '', onClose }) {
   const { user, t } = useApp();
+  const bot = useBotGuard();
   const [form, setForm] = useState({ name: '', email: '', body: defaultText });
   const [state, setState] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -29,7 +31,7 @@ export default function ContactModal({ target, title, heading, defaultText = '',
     e.preventDefault();
     setBusy(true);
     try {
-      const r = await apiSend('/api/messages', { body: { ...target, body: form.body, ...(user ? {} : { name: form.name, email: form.email }) } });
+      const r = await apiSend('/api/messages', { body: { ...target, body: form.body, ...(user ? {} : { name: form.name, email: form.email }), ...bot.guard() } });
       setState({ ok: true, conversationId: r.conversationId });
     } catch (err) {
       setState({ ok: false, text: err.message });
@@ -64,6 +66,7 @@ export default function ContactModal({ target, title, heading, defaultText = '',
           </div>
         ) : (
           <form onSubmit={submit}>
+            {bot.field}
             <span className="cm-kicker"><MessageSquare size={15} /> {heading || t('Contacter le vendeur')}</span>
             <h3 id="cm-title">{title}</h3>
             {!user && (

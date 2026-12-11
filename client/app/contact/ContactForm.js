@@ -5,6 +5,7 @@ import { Suspense, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { MessageCircle, AlertTriangle, ShieldAlert, Briefcase, Send, CheckCircle2, Loader2 } from 'lucide-react';
 import { apiSend } from '@/lib/api';
+import { useBotGuard } from '@/lib/botguard';
 
 const SUBJECTS = [
   { value: 'Question', icon: MessageCircle, hint: 'Information générale' },
@@ -18,6 +19,7 @@ const EMPTY = { name: '', email: '', phone: '', subject: 'Question', message: ''
 function Form() {
   const sp = useSearchParams();
   const { t } = useApp();
+  const bot = useBotGuard();
   const [f, setF] = useState(EMPTY);
   const [consent, setConsent] = useState(false);
   const [error, setError] = useState('');
@@ -39,7 +41,7 @@ function Form() {
     setError('');
     try {
       const message = f.phone ? `${f.message}\n\nTéléphone : ${f.phone}` : f.message;
-      await apiSend('/api/contact', { body: { name: f.name, email: f.email, subject: f.subject, message }, auth: false });
+      await apiSend('/api/contact', { body: { name: f.name, email: f.email, subject: f.subject, message, ...bot.guard() }, auth: false });
       setSent(true);
     } catch (err) {
       setError(err.message);
@@ -60,6 +62,7 @@ function Form() {
 
   return (
     <form className="ct-form" onSubmit={submit} noValidate={false}>
+            {bot.field}
       <h2>{t('Envoyez-nous un message')}</h2>
       <p className="muted">{t('Tous les champs marqués * sont obligatoires.')}</p>
 

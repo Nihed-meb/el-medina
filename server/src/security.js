@@ -56,7 +56,63 @@ export const limits = {
   forms: limiter(10, 15, 'Trop d’envois en peu de temps. Réessayez dans quelques minutes.'),
   chat: limiter(10, 60, 'Vous envoyez trop de messages. Patientez quelques minutes.'),
   uploads: limiter(10, 30, 'Trop d’envois d’images. Réessayez dans quelques minutes.'),
+  // Affichage des numéros : empêche les robots d'aspirer tous les téléphones du site.
+  phone: limiter(10, 40, 'Trop de numéros affichés en peu de temps. Réessayez dans quelques minutes.'),
 };
+
+/* ---------- robots : champ piège + envoi trop rapide ----------
+   Les formulaires publics envoient « website » (champ caché, toujours vide pour un humain) et « _ts »
+   (heure d'affichage du formulaire). Un robot qui remplit tout ou envoie en moins de 2 s reçoit une
+   réponse « réussie » factice : il ne sait pas qu'il a été repéré et rien n'est enregistré. */
+const MIN_FILL_MS = 2000;
+export function botTrap(req, res, next) {
+  const b = req.body && typeof req.body === 'object' ? req.body : {};
+  const honey = typeof b.website === 'string' && b.website.trim() !== '';
+  const ts = Number(b._ts);
+  const tooFast = Number.isFinite(ts) && ts > 0 && Date.now() - ts < MIN_FILL_MS;
+  delete b.website; delete b._ts;
+  if (honey || tooFast) {
+    console.warn(`Robot bloqué (${honey ? 'champ piège' : 'envoi trop rapide'}) : ${req.method} ${req.path} depuis ${req.ip}`);
+    return res.status(201).json({ ok: true });
+  }
+  next();
+}
+
+/* ---------- verrouillage des comptes après des échecs de connexion ----------
+   Stocké sur le compte lui-même (base de données) : valable sur toutes les instances du serveur,
+   quelle que soit l'adresse IP de l'attaquant. 5 échecs → 15 min, puis 1 h si ça recommence. */
+const MAX_FAILS = 5;
+export function lockedFor(u) {
+  const until = u?.security?.lockUntil ? new Date(u.security.lockUntil).getTime() : 0;
+  return until > Date.now() ? Math.ceil((until - Date.now()) / 60000) : 0;
+}
+/** Enregistre un échec ; renvoie le nombre de minutes de blocage si le compte vient d'être verrouillé. */
+export function recordFail(u) {
+  const sec = (u.security ||= {});
+  sec.fails = (sec.fails || 0) + 1;
+  sec.lastFailAt = new Date().toISOString();
+  if (sec.fails < MAX_FAILS) return 0;
+  sec.locks = (sec.locks || 0) + 1;
+  const minutes = sec.locks > 1 ? 60 : 15;
+  sec.lockUntil = new Date(Date.now() + minutes * 60000).toISOString();
+  sec.fails = 0;
+  return minutes;
+}
+export function clearFails(u) {
+  if (u.security) { u.security.fails = 0; u.security.locks = 0; delete u.security.lockUntil; }
+}
+export const lockMessage = (min) => `Trop de tentatives : ce compte est bloqué pendant ${min} minute${min > 1 ? 's' : ''} par sécurité.`;
+
+/* ---------- mots de passe trop faibles ---------- */
+const COMMON = new Set(['12345678', '123456789', '1234567890', 'password', 'password1', 'motdepasse', 'azertyuiop', 'qwertyuiop', 'azerty123', 'qwerty123', '11111111', '00000000', '12341234', '87654321', 'iloveyou', 'admin123', 'administrateur', 'algerie', 'algerie1', 'dz123456', 'bonjour1', 'soleil123', 'elmedina', 'elmedina1', 'abcdefgh', 'abc12345', 'aaaaaaaa', 'passw0rd', 'welcome1', '123123123']);
+/** Message d'erreur si le mot de passe est trop facile à deviner, sinon null. */
+export function weakPassword(pw, { username = '', email = '' } = {}) {
+  const p = String(pw || '').toLowerCase();
+  if (COMMON.has(p) || new Set(p).size === 1 || /^(0123456789|123456789|987654321)/.test(p)) return 'Ce mot de passe est trop courant : choisissez-en un plus difficile à deviner.';
+  const names = [username, String(email).split('@')[0]].map((x) => String(x || '').toLowerCase()).filter((x) => x.length >= 4);
+  if (names.some((n) => p.includes(n))) return 'Votre mot de passe ne doit pas contenir votre nom d’utilisateur ou votre e-mail.';
+  return null;
+}
 
 export function applySecurity(app) {
   app.disable('x-powered-by');

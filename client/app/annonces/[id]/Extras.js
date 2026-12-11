@@ -6,6 +6,7 @@ import { CheckCircle2, Flag, Star, Trash2, X, MapPin, ExternalLink, Share2, Link
 import { useApp } from '@/components/AppProvider';
 import { apiGet, apiSend } from '@/lib/api';
 import { timeAgo } from '@/lib/format';
+import { useBotGuard } from '@/lib/botguard';
 
 /** Étoiles en lecture seule (note sur 5, demi-étoiles arrondies). */
 export function Stars({ value = 0, size = 16 }) {
@@ -43,6 +44,7 @@ export function MapBox({ coords, city, wilaya, precise = false }) {
 /** Avis : note + commentaire. Les visiteurs peuvent publier en tant qu'invité. */
 export function Reviews({ annonceId, ownerId }) {
   const { user, t } = useApp();
+  const bot = useBotGuard();
   const [data, setData] = useState(null);
   const [form, setForm] = useState({ rating: 0, comment: '', name: '' });
   const [hover, setHover] = useState(0);
@@ -61,7 +63,7 @@ export function Reviews({ annonceId, ownerId }) {
     if (!form.rating) return setState({ ok: false, text: t('Choisissez une note de 1 à 5 étoiles.') });
     setBusy(true);
     try {
-      await apiSend(`/api/annonces/${annonceId}/reviews`, { body: { rating: form.rating, comment: form.comment, ...(user ? {} : { name: form.name }) } });
+      await apiSend(`/api/annonces/${annonceId}/reviews`, { body: { rating: form.rating, comment: form.comment, ...(user ? {} : { name: form.name }), ...bot.guard() } });
       setForm({ rating: 0, comment: '', name: '' });
       setState({ ok: true, text: t('Merci ! Votre avis est publié.') });
       load();
@@ -83,6 +85,7 @@ export function Reviews({ annonceId, ownerId }) {
 
       {!isOwner && !already && (
         <form className="rv-form" onSubmit={submit}>
+          {bot.field}
           <h3>{t('Écrire un avis')}</h3>
           <div className="rv-pick" role="radiogroup" aria-label={t('Votre note')} onMouseLeave={() => setHover(0)}>
             {[1, 2, 3, 4, 5].map((n) => (
@@ -132,6 +135,7 @@ const REASONS = ['Arnaque ou fraude', 'Annonce en double', 'Mauvaise catégorie'
 /** « Signaler un abus » : arrive dans la boîte de contact de l'administration. */
 export function ReportModal({ annonce, onClose }) {
   const { user, t } = useApp();
+  const bot = useBotGuard();
   const [form, setForm] = useState({ reason: '', message: '', email: '' });
   const [state, setState] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -148,7 +152,7 @@ export function ReportModal({ annonce, onClose }) {
     e.preventDefault();
     setBusy(true);
     try {
-      await apiSend(`/api/annonces/${annonce.id}/report`, { body: { reason: form.reason, message: form.message, ...(user ? {} : { email: form.email }) } });
+      await apiSend(`/api/annonces/${annonce.id}/report`, { body: { reason: form.reason, message: form.message, ...(user ? {} : { email: form.email }), ...bot.guard() } });
       setState({ ok: true });
     } catch (err) { setState({ ok: false, text: err.message }); }
     setBusy(false);
@@ -167,6 +171,7 @@ export function ReportModal({ annonce, onClose }) {
           </div>
         ) : (
           <form onSubmit={submit}>
+            {bot.field}
             <span className="cm-kicker rp"><Flag size={15} /> {t('Signaler un abus')}</span>
             <h3 id="rp-title">{annonce.title}</h3>
             <fieldset className="rp-reasons">

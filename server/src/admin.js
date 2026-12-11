@@ -5,6 +5,7 @@ import jwt from 'jsonwebtoken';
 import { db, save, nextId } from './db.js';
 import { CATEGORIES, SERVICE_TYPES } from './seed-data.js';
 import { notify } from './inbox.js';
+import { limits, lockedFor, recordFail, clearFails, lockMessage, weakPassword } from './security.js';
 
 const chatItems = (d) => d.conversations.flatMap((c) => c.items.map((m) => ({ createdAt: m.at })));
 
@@ -39,9 +40,9 @@ export function registerAdmin(app, { upload, publicUser, withMeta, norm, jwtSecr
     const token = readCookie(req, COOKIE);
     if (!token) return res.status(401).json({ error: 'Session administrateur requise', code: 'NO_SESSION' });
     try {
-      const { sub, scope } = jwt.verify(token, jwtSecret, { algorithms: ['HS256'] });
+      const { sub, scope, tv = 0 } = jwt.verify(token, jwtSecret, { algorithms: ['HS256'] });
       const u = db().users.find((x) => x.id === sub);
-      if (scope !== 'admin' || !u || u.role !== 'admin' || u.blocked) throw new Error('refusé');
+      if (scope !== 'admin' || !u || u.role !== 'admin' || u.blocked || (u.tv || 0) !== tv) throw new Error('refusé');
       req.user = u;
       next();
     } catch {
@@ -51,27 +52,40 @@ export function registerAdmin(app, { upload, publicUser, withMeta, norm, jwtSecr
   };
   const admin = [requireAdmin];
 
-  app.post('/api/admin/login', (req, res) => {
-    const login = String(req.body?.login || '').trim().toLowerCase();
-    const password = String(req.body?.password || '');
+  app.post('/api/admin/login', limits.auth, (req, res) => {
+    const login = typeof req.body?.login === 'string' ? req.body.login.trim().toLowerCase().slice(0, 120) : '';
+    const password = typeof req.body?.password === 'string' ? req.body.password.slice(0, 128) : '';
     const key = `${req.ip}|${login}`;
     const f = fails.get(key);
     if (f?.until > Date.now()) {
       const min = Math.ceil((f.until - Date.now()) / 60000);
       return res.status(429).json({ error: `Trop de tentatives. Réessayez dans ${min} minute${min > 1 ? 's' : ''}.` });
     }
-    const u = db().users.find((x) => x.username.toLowerCase() === login || x.email.toLowerCase() === login);
+    const u = login && db().users.find((x) => x.username.toLowerCase() === login || x.email.toLowerCase() === login);
+    // Verrou enregistré sur le compte : vaut pour toutes les instances et toutes les adresses IP.
+    const locked = lockedFor(u);
+    if (locked) return res.status(429).json({ error: lockMessage(locked) });
     const ok = u && bcrypt.compareSync(password, u.passwordHash) && u.role === 'admin' && !u.blocked;
     if (!ok) {
+      if (u?.role === 'admin') {
+        const min = recordFail(u);
+        save();
+        if (min) {
+          notify(u.id, { type: 'security', title: 'Espace admin : connexion bloquée', body: `Plusieurs mots de passe incorrects ont été saisis pour votre compte administrateur (adresse ${req.ip}). Connexion bloquée ${min} minutes.`, link: '/admin' });
+          console.warn(`Compte admin ${u.username} verrouillé ${min} min (IP ${req.ip})`);
+          return res.status(429).json({ error: lockMessage(min) });
+        }
+      }
       const count = (f?.count || 0) + 1;
       fails.set(key, count >= MAX_FAILS ? { count: 0, until: Date.now() + LOCK_MINUTES * 60000 } : { count, until: 0 });
       const left = MAX_FAILS - count;
       return res.status(401).json({ error: count >= MAX_FAILS ? `Trop de tentatives. Compte verrouillé ${LOCK_MINUTES} minutes.` : `Identifiants incorrects ou compte non administrateur. ${left} essai${left > 1 ? 's' : ''} restant${left > 1 ? 's' : ''}.` });
     }
     fails.delete(key);
+    clearFails(u);
     u.lastAdminLogin = new Date().toISOString();
     save();
-    const token = jwt.sign({ sub: u.id, scope: 'admin' }, jwtSecret, { expiresIn: `${SESSION_HOURS}h` });
+    const token = jwt.sign({ sub: u.id, scope: 'admin', tv: u.tv || 0 }, jwtSecret, { expiresIn: `${SESSION_HOURS}h`, algorithm: 'HS256' });
     setSessionCookie(res, token, SESSION_HOURS * 3600);
     res.json({ user: publicUser(u), expiresIn: SESSION_HOURS * 3600 });
   });
@@ -329,11 +343,18 @@ export function registerAdmin(app, { upload, publicUser, withMeta, norm, jwtSecr
     res.json(d.settings);
   });
   app.put('/api/admin/password', ...admin, (req, res) => {
-    const { current, next } = req.body || {};
-    if (!bcrypt.compareSync(String(current || ''), req.user.passwordHash)) return res.status(400).json({ error: 'Mot de passe actuel incorrect' });
-    if (!next || next.length < 8) return res.status(400).json({ error: 'Le nouveau mot de passe doit faire au moins 8 caractères' });
-    req.user.passwordHash = bcrypt.hashSync(next, 10);
+    const current = typeof req.body?.current === 'string' ? req.body.current.slice(0, 128) : '';
+    const next = typeof req.body?.next === 'string' ? req.body.next : '';
+    if (!bcrypt.compareSync(current, req.user.passwordHash)) return res.status(400).json({ error: 'Mot de passe actuel incorrect' });
+    // Compte administrateur : 10 caractères minimum.
+    if (next.length < 10 || next.length > 128) return res.status(400).json({ error: 'Le nouveau mot de passe doit faire au moins 10 caractères' });
+    const weak = weakPassword(next, req.user);
+    if (weak) return res.status(400).json({ error: weak });
+    req.user.passwordHash = bcrypt.hashSync(next, 12);
+    // Les autres sessions (site et admin) sont fermées ; la session admin en cours reçoit un nouveau cookie.
+    req.user.tv = (req.user.tv || 0) + 1;
     save();
+    setSessionCookie(res, jwt.sign({ sub: req.user.id, scope: 'admin', tv: req.user.tv }, jwtSecret, { expiresIn: `${SESSION_HOURS}h`, algorithm: 'HS256' }), SESSION_HOURS * 3600);
     res.json({ ok: true });
   });
 }

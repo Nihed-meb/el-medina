@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { User, UserPlus, Mail, Lock, Phone, Eye, EyeOff, Loader2, ArrowRight, Home, ShieldCheck, Headphones } from 'lucide-react';
 import { useApp } from '@/components/AppProvider';
 import { apiSend } from '@/lib/api';
+import { useBotGuard } from '@/lib/botguard';
 import { signInWithGoogle } from '@/lib/google';
 
 function Field({ icon: Icon, type = 'text', label, ...rest }) {
@@ -36,6 +37,7 @@ const GoogleIcon = () => (
 
 export default function AuthForms() {
   const { login, t } = useApp();
+  const bot = useBotGuard();
   const router = useRouter();
   const sp = useSearchParams();
   const next = sp.get('next') || '/mon-compte';
@@ -58,7 +60,7 @@ export default function AuthForms() {
     setBusy(false);
   };
   const onLogin = run(() => apiSend('/api/auth/login', { body: l, auth: false }));
-  const onRegister = run(() => apiSend('/api/auth/register', { body: { ...r, phone: r.phone ? `+213 ${r.phone}` : '' }, auth: false }));
+  const onRegister = run(() => apiSend('/api/auth/register', { body: { ...r, phone: r.phone ? `+213 ${r.phone}` : '', ...bot.guard() }, auth: false }));
   const google = async () => {
     setErr(''); setInfo(''); setGBusy(true);
     try {
@@ -122,6 +124,7 @@ export default function AuthForms() {
 
             {/* Inscription */}
             <form className="au-pane" onSubmit={onRegister} aria-hidden={!signup}>
+            {bot.field}
               <h1>{t('Bienvenue !')} <span className="wave">✨</span></h1>
               <p className="au-sub">{t('Créez votre compte gratuitement')}</p>
               <Field icon={User} label={t('Nom d’utilisateur')} required autoComplete="username" value={r.username} onChange={(e) => setR({ ...r, username: e.target.value })} tabIndex={ti(true)} />

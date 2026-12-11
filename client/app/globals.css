@@ -2391,3 +2391,6 @@ a.us-msg-mini:hover b, a.us-notif-mini:hover b { text-decoration: underline; }
 [dir='rtl'] :is(input[type='tel'], input[type='email'], input[type='url'], input[inputmode='tel'], input[inputmode='numeric']) { direction: ltr; text-align: right; }
 [dir='rtl'] :is(input[type='tel'], input[type='email'])::placeholder { direction: rtl; }
 [dir='rtl'] a[href^='tel:'] { unicode-bidi: isolate; direction: ltr; }
+
+/* Champ piège anti-robots : invisible et inaccessible pour les humains */
+.hp-field { position: absolute !important; left: -10000px !important; top: auto; width: 1px; height: 1px; overflow: hidden; opacity: 0; pointer-events: none; }
