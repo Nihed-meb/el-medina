@@ -42,7 +42,10 @@ export default function Header() {
     const b = document.body.style;
     const prev = { position: b.position, top: b.top, width: b.width, overflow: b.overflow };
     Object.assign(b, { position: 'fixed', top: `-${y}px`, width: '100%', overflow: 'hidden' });
-    return () => { Object.assign(b, prev); window.scrollTo(0, y); };
+    // iPhone : seul le contenu du menu défile, jamais la page derrière.
+    const block = (e) => { const s = e.target.closest?.('.mm-body'); if (!s || s.scrollHeight <= s.clientHeight) e.preventDefault(); };
+    document.addEventListener('touchmove', block, { passive: false });
+    return () => { document.removeEventListener('touchmove', block); Object.assign(b, prev); window.scrollTo(0, y); };
   }, [mobile]);
   const closeMobile = () => setMobile(false);
 
