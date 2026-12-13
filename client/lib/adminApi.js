@@ -11,7 +11,7 @@ export async function adminApi(path, { method = 'GET', body } = {}) {
   const data = await res.json().catch(() => ({}));
   if (res.status === 401 && data.code === 'NO_SESSION') {
     const next = encodeURIComponent(window.location.pathname + window.location.search);
-    window.location.href = `/admin/connexion?expired=1&next=${next}`;
+    window.location.href = `/admin/connexion?expired=${data.idle ? 'idle' : 1}&next=${next}`;
     throw new Error(data.error);
   }
   if (!res.ok) throw new Error(data.error || 'Une erreur est survenue');

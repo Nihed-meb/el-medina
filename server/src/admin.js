@@ -6,6 +6,7 @@ import { db, save, nextId } from './db.js';
 import { CATEGORIES, SERVICE_TYPES } from './seed-data.js';
 import { notify } from './inbox.js';
 import { limits, lockedFor, recordFail, clearFails, lockMessage, weakPassword } from './security.js';
+import { audit, newTotpSecret, checkTotp, seal, unseal, newBackupCodes, useBackupCode } from './audit.js';
 
 const chatItems = (d) => d.conversations.flatMap((c) => c.items.map((m) => ({ createdAt: m.at })));
 
@@ -36,6 +37,12 @@ function setSessionCookie(res, token, maxAgeSec) {
 }
 
 export function registerAdmin(app, { upload, publicUser, withMeta, norm, jwtSecret, onOnline = () => {} }) {
+  // Session admin : cookie signé (8 h max) + fermeture après 30 min sans activité (vérifiée côté serveur).
+  const IDLE_MS = 30 * 60 * 1000;
+  const issue = (res, u) => {
+    u.adminSeenAt = new Date().toISOString();
+    setSessionCookie(res, jwt.sign({ sub: u.id, scope: 'admin', tv: u.tv || 0 }, jwtSecret, { expiresIn: `${SESSION_HOURS}h`, algorithm: 'HS256' }), SESSION_HOURS * 3600);
+  };
   const requireAdmin = (req, res, next) => {
     const token = readCookie(req, COOKIE);
     if (!token) return res.status(401).json({ error: 'Session administrateur requise', code: 'NO_SESSION' });
@@ -43,6 +50,13 @@ export function registerAdmin(app, { upload, publicUser, withMeta, norm, jwtSecr
       const { sub, scope, tv = 0 } = jwt.verify(token, jwtSecret, { algorithms: ['HS256'] });
       const u = db().users.find((x) => x.id === sub);
       if (scope !== 'admin' || !u || u.role !== 'admin' || u.blocked || (u.tv || 0) !== tv) throw new Error('refusé');
+      const seen = u.adminSeenAt ? new Date(u.adminSeenAt).getTime() : 0;
+      if (Date.now() - seen > IDLE_MS) {
+        setSessionCookie(res, '', 0);
+        return res.status(401).json({ error: 'Session fermée après 30 minutes d’inactivité, reconnectez-vous', code: 'NO_SESSION', idle: true });
+      }
+      // Activité enregistrée au plus une fois par minute.
+      if (Date.now() - seen > 60000) { u.adminSeenAt = new Date().toISOString(); save(); }
       req.user = u;
       next();
     } catch {
@@ -52,9 +66,20 @@ export function registerAdmin(app, { upload, publicUser, withMeta, norm, jwtSecr
   };
   const admin = [requireAdmin];
 
+  /** Contrôle du 2e facteur : code de l'application (6 chiffres) ou code de secours. */
+  const secondFactor = (u, code) => {
+    const secret = u.totp?.enabled ? unseal(u.totp.secret) : null;
+    if (!secret) return false;
+    const step = checkTotp(secret, code, u.totp.lastStep ?? -1);
+    if (step >= 0) { u.totp.lastStep = step; return 'app'; }
+    if (useBackupCode(u, code)) return 'backup';
+    return false;
+  };
+
   app.post('/api/admin/login', limits.auth, (req, res) => {
     const login = typeof req.body?.login === 'string' ? req.body.login.trim().toLowerCase().slice(0, 120) : '';
     const password = typeof req.body?.password === 'string' ? req.body.password.slice(0, 128) : '';
+    const code = typeof req.body?.code === 'string' ? req.body.code.slice(0, 20) : '';
     const key = `${req.ip}|${login}`;
     const f = fails.get(key);
     if (f?.until > Date.now()) {
@@ -65,13 +90,12 @@ export function registerAdmin(app, { upload, publicUser, withMeta, norm, jwtSecr
     // Verrou enregistré sur le compte : vaut pour toutes les instances et toutes les adresses IP.
     const locked = lockedFor(u);
     if (locked) return res.status(429).json({ error: lockMessage(locked) });
-    const ok = u && bcrypt.compareSync(password, u.passwordHash) && u.role === 'admin' && !u.blocked;
-    if (!ok) {
+    const fail = (why) => {
       if (u?.role === 'admin') {
         const min = recordFail(u);
-        save();
+        audit(req, min ? 'admin_lock' : 'admin_login_fail', { user: u, detail: why === 'code' ? 'Mot de passe correct mais code de vérification incorrect' : 'Mot de passe incorrect' });
         if (min) {
-          notify(u.id, { type: 'security', title: 'Espace admin : connexion bloquée', body: `Plusieurs mots de passe incorrects ont été saisis pour votre compte administrateur (adresse ${req.ip}). Connexion bloquée ${min} minutes.`, link: '/admin' });
+          notify(u.id, { type: 'security', title: 'Espace admin : connexion bloquée', body: `Plusieurs tentatives incorrectes pour votre compte administrateur (adresse ${String(req.ip).replace(/^::ffff:/, '')}). Connexion bloquée ${min} minutes.`, link: '/admin?tab=securite' });
           console.warn(`Compte admin ${u.username} verrouillé ${min} min (IP ${req.ip})`);
           return res.status(429).json({ error: lockMessage(min) });
         }
@@ -79,19 +103,96 @@ export function registerAdmin(app, { upload, publicUser, withMeta, norm, jwtSecr
       const count = (f?.count || 0) + 1;
       fails.set(key, count >= MAX_FAILS ? { count: 0, until: Date.now() + LOCK_MINUTES * 60000 } : { count, until: 0 });
       const left = MAX_FAILS - count;
-      return res.status(401).json({ error: count >= MAX_FAILS ? `Trop de tentatives. Compte verrouillé ${LOCK_MINUTES} minutes.` : `Identifiants incorrects ou compte non administrateur. ${left} essai${left > 1 ? 's' : ''} restant${left > 1 ? 's' : ''}.` });
+      return res.status(401).json({ error: count >= MAX_FAILS ? `Trop de tentatives. Compte verrouillé ${LOCK_MINUTES} minutes.` : `${why === 'code' ? 'Code de vérification incorrect' : 'Identifiants incorrects ou compte non administrateur'}. ${left} essai${left > 1 ? 's' : ''} restant${left > 1 ? 's' : ''}.`, ...(why === 'code' ? { need2fa: true } : {}) });
+    };
+    const ok = u && bcrypt.compareSync(password, u.passwordHash) && u.role === 'admin' && !u.blocked;
+    if (!ok) return fail('mot de passe');
+    // Double authentification : le mot de passe seul ne suffit pas.
+    if (u.totp?.enabled) {
+      if (!code) return res.status(401).json({ need2fa: true, error: 'Entrez le code à 6 chiffres de votre application d’authentification.' });
+      const how = secondFactor(u, code);
+      if (!how) return fail('code');
+      if (how === 'backup') audit(req, 'backup_code_used', { user: u, detail: `${u.totp.backup.length} code(s) de secours restant(s)` });
     }
     fails.delete(key);
     clearFails(u);
     u.lastAdminLogin = new Date().toISOString();
-    save();
-    const token = jwt.sign({ sub: u.id, scope: 'admin', tv: u.tv || 0 }, jwtSecret, { expiresIn: `${SESSION_HOURS}h`, algorithm: 'HS256' });
-    setSessionCookie(res, token, SESSION_HOURS * 3600);
+    issue(res, u);
+    audit(req, 'admin_login', { user: u, detail: u.totp?.enabled ? 'avec double authentification' : 'mot de passe seul' });
     res.json({ user: publicUser(u), expiresIn: SESSION_HOURS * 3600 });
   });
 
   app.post('/api/admin/logout', (_req, res) => {
     setSessionCookie(res, '', 0);
+    res.json({ ok: true });
+  });
+
+  /* ---------- sécurité du compte administrateur ---------- */
+  const LOG_TYPES = ['admin_login', 'admin_login_fail', 'admin_lock', 'password_change', '2fa_on', '2fa_off', 'sessions_revoked', 'backup_code_used', 'backup_codes_new', 'user_lock', 'user_deleted', 'user_role', 'user_blocked'];
+  app.get('/api/admin/security', ...admin, (req, res) => {
+    const u = req.user;
+    const log = (db().securityLog || []).filter((e) => LOG_TYPES.includes(e.type)).slice(-80).reverse();
+    res.json({
+      twoFactor: !!u.totp?.enabled,
+      backupLeft: u.totp?.enabled ? (u.totp.backup || []).length : 0,
+      lastAdminLogin: u.lastAdminLogin || null,
+      passwordChangedAt: u.passwordChangedAt || null,
+      idleMinutes: IDLE_MS / 60000,
+      sessionHours: SESSION_HOURS,
+      log,
+    });
+  });
+
+  const checkPassword = (req) => typeof req.body?.password === 'string' && bcrypt.compareSync(req.body.password.slice(0, 128), req.user.passwordHash);
+
+  // Étape 1 : nouveau secret (pas encore actif), à saisir dans l'application d'authentification.
+  app.post('/api/admin/2fa/setup', limits.auth, ...admin, (req, res) => {
+    if (!checkPassword(req)) return res.status(400).json({ error: 'Mot de passe actuel incorrect' });
+    const secret = newTotpSecret();
+    req.user.totpPending = seal(secret);
+    save();
+    const label = encodeURIComponent(`El Medina Admin:${req.user.username}`);
+    res.json({ secret: secret.match(/.{1,4}/g).join(' '), otpauth: `otpauth://totp/${label}?secret=${secret}&issuer=${encodeURIComponent('El Medina Admin')}&algorithm=SHA1&digits=6&period=30` });
+  });
+  // Étape 2 : le premier code prouve que l'application est bien configurée ; codes de secours remis une seule fois.
+  app.post('/api/admin/2fa/enable', limits.auth, ...admin, (req, res) => {
+    const secret = req.user.totpPending ? unseal(req.user.totpPending) : null;
+    if (!secret) return res.status(400).json({ error: 'Recommencez la configuration.' });
+    const step = checkTotp(secret, req.body?.code);
+    if (step < 0) return res.status(400).json({ error: 'Code incorrect : vérifiez l’heure de votre téléphone et réessayez.' });
+    const { codes, hashes } = newBackupCodes();
+    req.user.totp = { enabled: true, secret: seal(secret), lastStep: step, backup: hashes, since: new Date().toISOString() };
+    delete req.user.totpPending;
+    // Les autres sessions admin ouvertes sont fermées ; celle-ci continue.
+    req.user.tv = (req.user.tv || 0) + 1;
+    issue(res, req.user);
+    audit(req, '2fa_on', { user: req.user });
+    res.json({ ok: true, backupCodes: codes });
+  });
+  app.post('/api/admin/2fa/disable', limits.auth, ...admin, (req, res) => {
+    if (!req.user.totp?.enabled) return res.json({ ok: true });
+    if (!checkPassword(req)) return res.status(400).json({ error: 'Mot de passe actuel incorrect' });
+    if (!secondFactor(req.user, typeof req.body?.code === 'string' ? req.body.code : '')) return res.status(400).json({ error: 'Code de vérification incorrect' });
+    delete req.user.totp;
+    save();
+    audit(req, '2fa_off', { user: req.user });
+    res.json({ ok: true });
+  });
+  app.post('/api/admin/2fa/backup', limits.auth, ...admin, (req, res) => {
+    if (!req.user.totp?.enabled) return res.status(400).json({ error: 'La double authentification n’est pas activée.' });
+    if (!checkPassword(req)) return res.status(400).json({ error: 'Mot de passe actuel incorrect' });
+    const { codes, hashes } = newBackupCodes();
+    req.user.totp.backup = hashes;
+    save();
+    audit(req, 'backup_codes_new', { user: req.user });
+    res.json({ ok: true, backupCodes: codes });
+  });
+  // Ferme toutes les autres sessions (site et admin) : ordinateur oublié, téléphone perdu…
+  app.post('/api/admin/sessions/revoke', limits.auth, ...admin, (req, res) => {
+    req.user.tv = (req.user.tv || 0) + 1;
+    issue(res, req.user);
+    save();
+    audit(req, 'sessions_revoked', { user: req.user });
     res.json({ ok: true });
   });
 
@@ -225,8 +326,9 @@ export function registerAdmin(app, { upload, publicUser, withMeta, norm, jwtSecr
     if (!u) return res.status(404).json({ error: 'Utilisateur introuvable' });
     const { blocked, role, type } = req.body || {};
     if (u.id === req.user.id && (blocked || role === 'user')) return res.status(400).json({ error: 'Vous ne pouvez pas bloquer ou rétrograder votre propre compte' });
-    if (blocked !== undefined) u.blocked = !!blocked;
-    if (role !== undefined) { if (!['user', 'admin'].includes(role)) return res.status(400).json({ error: 'Rôle invalide' }); u.role = role; }
+    if (role !== undefined && !['user', 'admin'].includes(role)) return res.status(400).json({ error: 'Rôle invalide' });
+    if (blocked !== undefined && !!blocked !== !!u.blocked) { u.blocked = !!blocked; audit(req, 'user_blocked', { user: req.user, detail: `${u.blocked ? 'Suspension' : 'Réactivation'} de @${u.username}` }); }
+    if (role !== undefined && role !== (u.role || 'user')) { u.role = role; audit(req, 'user_role', { user: req.user, detail: `@${u.username} ${role === 'admin' ? 'nommé administrateur' : 'n’est plus administrateur'}` }); }
     if (type !== undefined) { if (!['Particulier', 'Professionnel'].includes(type)) return res.status(400).json({ error: 'Type invalide' }); u.type = type; }
     save();
     res.json(publicUser(u));
@@ -234,7 +336,9 @@ export function registerAdmin(app, { upload, publicUser, withMeta, norm, jwtSecr
   app.delete('/api/admin/users/:id', ...admin, (req, res) => {
     const id = Number(req.params.id);
     if (id === req.user.id) return res.status(400).json({ error: 'Vous ne pouvez pas supprimer votre propre compte' });
+    const target = find('users', id);
     if (!remove('users', id)) return res.status(404).json({ error: 'Utilisateur introuvable' });
+    audit(req, 'user_deleted', { user: req.user, detail: `Compte @${target?.username} (${target?.email}) supprimé` });
     const d = db();
     d.annonces = d.annonces.filter((a) => a.ownerId !== id);
     d.services = d.services.filter((s) => s.ownerId !== id);
@@ -342,7 +446,7 @@ export function registerAdmin(app, { upload, publicUser, withMeta, norm, jwtSecr
     save();
     res.json(d.settings);
   });
-  app.put('/api/admin/password', ...admin, (req, res) => {
+  app.put('/api/admin/password', limits.auth, ...admin, (req, res) => {
     const current = typeof req.body?.current === 'string' ? req.body.current.slice(0, 128) : '';
     const next = typeof req.body?.next === 'string' ? req.body.next : '';
     if (!bcrypt.compareSync(current, req.user.passwordHash)) return res.status(400).json({ error: 'Mot de passe actuel incorrect' });
@@ -350,11 +454,15 @@ export function registerAdmin(app, { upload, publicUser, withMeta, norm, jwtSecr
     if (next.length < 10 || next.length > 128) return res.status(400).json({ error: 'Le nouveau mot de passe doit faire au moins 10 caractères' });
     const weak = weakPassword(next, req.user);
     if (weak) return res.status(400).json({ error: weak });
+    if (bcrypt.compareSync(next, req.user.passwordHash)) return res.status(400).json({ error: 'Le nouveau mot de passe doit être différent de l’actuel' });
     req.user.passwordHash = bcrypt.hashSync(next, 12);
+    req.user.passwordChangedAt = new Date().toISOString();
+    delete req.user.noPassword;
     // Les autres sessions (site et admin) sont fermées ; la session admin en cours reçoit un nouveau cookie.
     req.user.tv = (req.user.tv || 0) + 1;
-    save();
-    setSessionCookie(res, jwt.sign({ sub: req.user.id, scope: 'admin', tv: req.user.tv }, jwtSecret, { expiresIn: `${SESSION_HOURS}h`, algorithm: 'HS256' }), SESSION_HOURS * 3600);
+    issue(res, req.user);
+    audit(req, 'password_change', { user: req.user });
+    notify(req.user.id, { type: 'security', title: 'Mot de passe administrateur modifié', body: 'Si vous n’êtes pas à l’origine de ce changement, contactez immédiatement un autre administrateur.', link: '/admin?tab=securite' });
     res.json({ ok: true });
   });
 }

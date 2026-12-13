@@ -6,6 +6,7 @@ import { db, save, nextId, init, close, refresh, flush } from './db.js';
 import { CATEGORIES, SERVICE_TYPES, WILAYAS } from './seed-data.js';
 import { SUBCATEGORIES, FIELDS, WILAYA_COORDS, fieldsOf, subName, readAttrs, numAttr } from './taxonomy.js';
 import { registerAdmin } from './admin.js';
+import { audit } from './audit.js';
 import { upload, serveUploads, migrateDiskUploads, pruneUploads } from './files.js';
 import { registerInbox, notify, notifyAdmins, startConversation, unreadMessages, myConversations } from './inbox.js';
 import { applySecurity, checkConfig, sanitize, limits, errorHandler, botTrap, lockedFor, recordFail, clearFails, lockMessage, weakPassword } from './security.js';
@@ -466,6 +467,7 @@ app.post('/api/auth/login', limits.auth, (req, res) => {
     const min = u ? recordFail(u) : 0;
     if (u) save();
     if (min) {
+      audit(req, 'user_lock', { user: u, detail: `Compte bloqué ${min} min (site)` });
       notify(u.id, { type: 'security', title: 'Tentatives de connexion bloquées', body: `Plusieurs mots de passe incorrects ont été saisis sur votre compte : il est bloqué ${min} minutes. Si ce n’était pas vous, changez votre mot de passe.`, link: '/mon-compte?tab=securite' });
       return res.status(429).json({ error: lockMessage(min) });
     }

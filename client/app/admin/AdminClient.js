@@ -6,6 +6,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { BarChart3, LayoutDashboard, FileText, Wrench, Users, Building2, Mail, Bell, HelpCircle, Settings, ShieldCheck, LogOut, ExternalLink, ChevronDown } from 'lucide-react';
 import { adminApi } from '@/lib/adminApi';
 import StatsSection from './StatsSection';
+import SecuritySection from './SecuritySection';
 import { Dashboard, Annonces, Services, UsersSection, Agences, Contacts, Newsletter, Faq, SettingsSection } from './sections';
 
 const NAV = [
@@ -18,6 +19,7 @@ const NAV = [
   ['contacts', 'Messages de contact', Mail, Contacts],
   ['newsletter', 'Newsletter & alertes', Bell, Newsletter],
   ['faq', 'FAQ', HelpCircle, Faq],
+  ['securite', 'Sécurité', ShieldCheck, SecuritySection],
   ['settings', 'Paramètres', Settings, SettingsSection],
 ];
 
@@ -57,6 +59,23 @@ export default function AdminClient() {
       .then((s) => setCounts({ annonces: s.annonces.pending, services: s.services.pending, contacts: s.contacts.unread }))
       .catch(() => {});
   useEffect(() => { if (me) refreshCounts(); }, [me, tab]);
+
+  // Déconnexion automatique après 30 min sans activité (le serveur l'impose aussi de son côté).
+  useEffect(() => {
+    if (!me) return;
+    const IDLE = 30 * 60 * 1000;
+    let last = Date.now();
+    const bump = () => { last = Date.now(); };
+    const evs = ['pointerdown', 'keydown', 'scroll', 'touchstart'];
+    evs.forEach((e) => window.addEventListener(e, bump, { passive: true }));
+    const t = setInterval(async () => {
+      if (Date.now() - last < IDLE) return;
+      clearInterval(t);
+      await fetch('/api/admin/logout', { method: 'POST', credentials: 'same-origin' }).catch(() => {});
+      window.location.href = `/admin/connexion?expired=idle&next=${encodeURIComponent(window.location.pathname + window.location.search)}`;
+    }, 30000);
+    return () => { clearInterval(t); evs.forEach((e) => window.removeEventListener(e, bump)); };
+  }, [me]);
 
   const logout = async () => {
     await fetch('/api/admin/logout', { method: 'POST', credentials: 'same-origin' }).catch(() => {});

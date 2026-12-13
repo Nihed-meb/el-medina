@@ -105,10 +105,15 @@ export const lockMessage = (min) => `Trop de tentatives : ce compte est bloqué 
 
 /* ---------- mots de passe trop faibles ---------- */
 const COMMON = new Set(['12345678', '123456789', '1234567890', 'password', 'password1', 'motdepasse', 'azertyuiop', 'qwertyuiop', 'azerty123', 'qwerty123', '11111111', '00000000', '12341234', '87654321', 'iloveyou', 'admin123', 'administrateur', 'algerie', 'algerie1', 'dz123456', 'bonjour1', 'soleil123', 'elmedina', 'elmedina1', 'abcdefgh', 'abc12345', 'aaaaaaaa', 'passw0rd', 'welcome1', '123123123']);
+// Mots de base les plus utilisés (avec seulement des chiffres ou symboles autour, ils sont refusés).
+const WEAK_WORDS = ['password', 'passw0rd', 'motdepasse', 'azerty', 'azertyuiop', 'qwerty', 'qwertyuiop', 'admin', 'administrateur', 'administrator', 'elmedina', 'medina', 'algerie', 'algeria', 'dzair', 'alger', 'oran', 'bonjour', 'soleil', 'iloveyou', 'welcome', 'abc', 'abcd', 'abcdef', 'test', 'user', 'login', 'secret', 'mohamed', 'amine', 'sonia', 'football', 'loveyou', 'princesse', 'chocolat', 'doudou', 'nicolas', 'marseille', 'liverpool', 'barcelona', 'realmadrid'];
 /** Message d'erreur si le mot de passe est trop facile à deviner, sinon null. */
 export function weakPassword(pw, { username = '', email = '' } = {}) {
   const p = String(pw || '').toLowerCase();
-  if (COMMON.has(p) || new Set(p).size === 1 || /^(0123456789|123456789|987654321)/.test(p)) return 'Ce mot de passe est trop courant : choisissez-en un plus difficile à deviner.';
+  // Le cœur du mot de passe, sans les chiffres et symboles ajoutés autour (« Azerty123! » → « azerty »).
+  const core = p.replace(/^[^a-z]+|[^a-z]+$/g, '');
+  const weakCore = core.length < 4 || COMMON.has(core) || WEAK_WORDS.some((w) => core === w || (core.startsWith(w) && core.length - w.length <= 2));
+  if (COMMON.has(p) || new Set(p).size <= 2 || /^(0123456789|123456789|987654321)/.test(p) || /^\d+$/.test(p) || weakCore) return 'Ce mot de passe est trop courant : choisissez-en un plus difficile à deviner.';
   const names = [username, String(email).split('@')[0]].map((x) => String(x || '').toLowerCase()).filter((x) => x.length >= 4);
   if (names.some((n) => p.includes(n))) return 'Votre mot de passe ne doit pas contenir votre nom d’utilisateur ou votre e-mail.';
   return null;

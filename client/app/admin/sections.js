@@ -444,20 +444,10 @@ export function Faq() {
 /* ---------- paramètres ---------- */
 export function SettingsSection() {
   const [settings, reload, error] = useAdmin('/api/admin/settings');
-  const [pw, setPw] = useState({ current: '', next: '' });
-  const [msg, setMsg] = useState(null);
-  const changePw = async (e) => {
-    e.preventDefault();
-    try {
-      await adminApi('/api/admin/password', { method: 'PUT', body: pw });
-      setMsg({ ok: true, t: 'Mot de passe modifié.' });
-      setPw({ current: '', next: '' });
-    } catch (err) { setMsg({ ok: false, t: err.message }); }
-  };
   if (!settings) return <Loading error={error} />;
   return (
     <>
-      <Head title="Paramètres" sub="Réglages du site et de votre compte administrateur" />
+      <Head title="Paramètres" sub="Réglages du site" />
       <div className="card form-card" style={{ maxWidth: 720, marginBottom: 20 }}>
         <h2 style={{ fontSize: 20 }}>Modération</h2>
         <label className="switch" style={{ marginTop: 16 }}>
@@ -465,15 +455,11 @@ export function SettingsSection() {
           <span><b>Valider les annonces avant publication</b><br /><span className="muted" style={{ fontSize: 14 }}>Si activé, les nouvelles annonces et services restent « en attente » jusqu’à votre validation.</span></span>
         </label>
       </div>
-      <form className="card form-card" style={{ maxWidth: 720 }} onSubmit={changePw}>
-        <h2 style={{ fontSize: 20 }}>Changer mon mot de passe</h2>
-        <label className="label">Mot de passe actuel</label>
-        <input className="input" type="password" required autoComplete="current-password" value={pw.current} onChange={(e) => setPw({ ...pw, current: e.target.value })} />
-        <label className="label">Nouveau mot de passe (8 caractères min.)</label>
-        <input className="input" type="password" required minLength={8} autoComplete="new-password" value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} />
-        {msg && <div className={`msg ${msg.ok ? 'ok' : 'err'}`}>{msg.t}</div>}
-        <button className="btn btn-yellow" style={{ marginTop: 20 }}>Enregistrer</button>
-      </form>
+      <div className="card form-card" style={{ maxWidth: 720 }}>
+        <h2 style={{ fontSize: 20 }}>Mot de passe et sécurité</h2>
+        <p className="muted" style={{ marginTop: 8 }}>Changer votre mot de passe, activer la double authentification, déconnecter vos autres appareils et consulter le journal des connexions.</p>
+        <Link href="/admin?tab=securite" className="btn btn-yellow" style={{ marginTop: 16 }}>Ouvrir l’onglet Sécurité</Link>
+      </div>
     </>
   );
 }
