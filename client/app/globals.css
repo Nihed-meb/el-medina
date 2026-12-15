@@ -2482,3 +2482,11 @@ a.us-msg-mini:hover b, a.us-notif-mini:hover b { text-decoration: underline; }
   .sec-log-meta span + span::before { content: ' · '; }
   .sec-actions .btn { flex: 1 1 auto; justify-content: center; }
 }
+
+/* admin : carte anti-DDoS */
+.sec-shield { margin-bottom: 20px; }
+.sec-layers { list-style: none; padding: 0; margin: 14px 0 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+.sec-layers li { display: flex; gap: 12px; align-items: flex-start; padding: 12px; border: 1px solid var(--line); border-radius: 12px; font-size: 14px; min-width: 0; }
+.sec-layers li > div { min-width: 0; }
+.sec-layers .sec-log-ic { flex: none; background: #e6f5ec; color: var(--green); }
+@media (max-width: 640px) { .sec-layers { grid-template-columns: minmax(0, 1fr); } }

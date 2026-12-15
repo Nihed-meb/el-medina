@@ -26,8 +26,16 @@ function csp(nonce) {
   ].join('; ');
 }
 
+// Adresses sondées en masse par les robots d'attaque (WordPress, fichiers secrets, PHP…) : ce site n'en a
+// aucune. Réponse vide immédiate, sans rendre de page : ces rafales ne coûtent presque rien.
+const PROBE = /\.(php\d?|aspx?|jsp|cgi|env|ini|bak|sql|git|svn|htaccess|ds_store|yml|yaml|config)$|^\/(wp-|wordpress|xmlrpc|phpmyadmin|pma|cgi-bin|\.git|\.env|\.aws|\.ssh|vendor\/|admin\.php|boaform|actuator|server-status|owa\/|ecp\/|autodiscover)/i;
+const BAD_AGENTS = /sqlmap|nikto|nmap|masscan|zgrab|acunetix|nessus|openvas|wpscan|dirbuster|gobuster|ffuf|nuclei|hydra|havij|whatweb|metasploit|loic|hoic|slowloris|goldeneye/i;
+
 export function middleware(req) {
   const { pathname, search } = req.nextUrl;
+  if (PROBE.test(pathname) || BAD_AGENTS.test(req.headers.get('user-agent') || '') || req.url.length > 2048) {
+    return new NextResponse(null, { status: PROBE.test(pathname) ? 404 : 403, headers: { 'Cache-Control': 'public, max-age=3600, s-maxage=86400' } });
+  }
 
   // Protège /admin : sans cookie de session admin, redirection vers la page de connexion.
   // La validité du jeton (signature, expiration, rôle) est vérifiée par l'API à chaque requête.

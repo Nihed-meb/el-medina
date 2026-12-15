@@ -59,11 +59,29 @@ async function readMongo() {
  * Mode serverless (Vercel) : plusieurs instances peuvent tourner en parallèle et s'arrêter à tout moment.
  * On recharge donc l'état depuis MongoDB au début de chaque requête (après avoir terminé nos écritures).
  */
-export async function refresh() {
+let lastRead = 0;
+let reading = null;
+/**
+ * maxAgeMs > 0 (lectures publiques) : l'état lu il y a moins de maxAgeMs est réutilisé, et les requêtes
+ * simultanées partagent une seule lecture. Sous une rafale de requêtes, MongoDB n'est donc lu qu'une fois
+ * toutes les quelques secondes par instance au lieu d'une fois par requête (protection anti-DDoS).
+ */
+export async function refresh({ maxAgeMs = 0 } = {}) {
   if (!mongo) return;
-  await flush();
-  cache = await readMongo();
-  remember(cache);
+  if (maxAgeMs > 0 && cache && Date.now() - lastRead < maxAgeMs) return;
+  if (reading) {
+    await reading;
+    if (maxAgeMs > 0) return;
+  }
+  const started = Date.now();
+  reading = (async () => {
+    await flush();
+    const data = await readMongo();
+    cache = data;
+    remember(cache);
+    lastRead = started;
+  })();
+  try { await reading; } finally { reading = null; }
 }
 
 async function writeAllMongo(data) {

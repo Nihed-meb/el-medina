@@ -6,6 +6,7 @@ import { db, save, nextId } from './db.js';
 import { CATEGORIES, SERVICE_TYPES } from './seed-data.js';
 import { notify } from './inbox.js';
 import { limits, lockedFor, recordFail, clearFails, lockMessage, weakPassword } from './security.js';
+import { shieldStats } from './shield.js';
 import { audit, newTotpSecret, checkTotp, seal, unseal, newBackupCodes, useBackupCode } from './audit.js';
 
 const chatItems = (d) => d.conversations.flatMap((c) => c.items.map((m) => ({ createdAt: m.at })));
@@ -128,7 +129,7 @@ export function registerAdmin(app, { upload, publicUser, withMeta, norm, jwtSecr
   });
 
   /* ---------- sécurité du compte administrateur ---------- */
-  const LOG_TYPES = ['admin_login', 'admin_login_fail', 'admin_lock', 'password_change', '2fa_on', '2fa_off', 'sessions_revoked', 'backup_code_used', 'backup_codes_new', 'user_lock', 'user_deleted', 'user_role', 'user_blocked'];
+  const LOG_TYPES = ['admin_login', 'admin_login_fail', 'admin_lock', 'password_change', '2fa_on', '2fa_off', 'sessions_revoked', 'backup_code_used', 'backup_codes_new', 'user_lock', 'user_deleted', 'user_role', 'user_blocked', 'abuse_block'];
   app.get('/api/admin/security', ...admin, (req, res) => {
     const u = req.user;
     const log = (db().securityLog || []).filter((e) => LOG_TYPES.includes(e.type)).slice(-80).reverse();
@@ -139,6 +140,7 @@ export function registerAdmin(app, { upload, publicUser, withMeta, norm, jwtSecr
       passwordChangedAt: u.passwordChangedAt || null,
       idleMinutes: IDLE_MS / 60000,
       sessionHours: SESSION_HOURS,
+      shield: { ...shieldStats(), blocked24h: (db().securityLog || []).filter((e) => e.type === 'abuse_block' && Date.now() - new Date(e.at).getTime() < 864e5).length },
       log,
     });
   });

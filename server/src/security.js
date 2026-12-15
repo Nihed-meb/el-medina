@@ -2,6 +2,7 @@
 import helmet from 'helmet';
 import cors from 'cors';
 import rateLimit from 'express-rate-limit';
+import { shield } from './shield.js';
 
 const PROD = process.env.NODE_ENV === 'production';
 
@@ -128,6 +129,8 @@ export function applySecurity(app) {
   // Le site passe par le proxy Next (même origine) : seules les origines listées sont autorisées en direct.
   const origins = (process.env.CLIENT_ORIGIN || 'http://localhost:3000').split(',').map((s) => s.trim());
   app.use(cors({ origin: (o, cb) => cb(null, !o || origins.includes(o)), credentials: true }));
+  // Bouclier anti-DDoS en premier : une requête refusée ne déclenche aucune lecture de la base.
+  app.use('/api', shield);
   app.use('/api', limits.global);
 }
 

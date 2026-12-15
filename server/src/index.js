@@ -7,6 +7,7 @@ import { CATEGORIES, SERVICE_TYPES, WILAYAS } from './seed-data.js';
 import { SUBCATEGORIES, FIELDS, WILAYA_COORDS, fieldsOf, subName, readAttrs, numAttr } from './taxonomy.js';
 import { registerAdmin } from './admin.js';
 import { audit } from './audit.js';
+import { countView, publicCache } from './shield.js';
 import { upload, serveUploads, migrateDiskUploads, pruneUploads } from './files.js';
 import { registerInbox, notify, notifyAdmins, startConversation, unreadMessages, myConversations } from './inbox.js';
 import { applySecurity, checkConfig, sanitize, limits, errorHandler, botTrap, lockedFor, recordFail, clearFails, lockMessage, weakPassword } from './security.js';
@@ -32,7 +33,9 @@ serveUploads(app);
 if (SERVERLESS) {
   app.use('/api', async (req, res, next) => {
     try {
-      await refresh();
+      // Lecture publique anonyme : état de moins de 3 s réutilisé. Écritures, comptes connectés et admin : état frais.
+      const anonymousRead = (req.method === 'GET' || req.method === 'HEAD') && !req.headers.authorization && !/em_admin=/.test(req.headers.cookie || '');
+      await refresh({ maxAgeMs: anonymousRead ? 3000 : 0 });
       const send = res.send.bind(res);
       res.send = (body) => { flush().catch((e) => console.error('Écriture MongoDB :', e.message)).finally(() => send(body)); return res; };
       next();
@@ -112,7 +115,7 @@ const isEmail = (e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e || '');
 
 /* ---------- référentiels ---------- */
 app.get('/api/health', (_req, res) => res.json({ ok: true }));
-app.get('/api/categories', (_req, res) => {
+app.get('/api/categories', publicCache(), (_req, res) => {
   const counts = {};
   db().annonces.filter(isOnline).forEach((a) => (counts[a.category] = (counts[a.category] || 0) + 1));
   const subCounts = {};
@@ -124,9 +127,9 @@ app.get('/api/categories', (_req, res) => {
     fields: FIELDS[c.slug] || [],
   })));
 });
-app.get('/api/wilayas', (_req, res) => res.json(WILAYAS));
-app.get('/api/service-types', (_req, res) => res.json(SERVICE_TYPES));
-app.get('/api/stats', (_req, res) => res.json({ years: 10, searchesPerDay: 27000, transactionsPerHour: 20, recommendationsPerDay: 50, annonces: db().annonces.length }));
+app.get('/api/wilayas', publicCache(), (_req, res) => res.json(WILAYAS));
+app.get('/api/service-types', publicCache(), (_req, res) => res.json(SERVICE_TYPES));
+app.get('/api/stats', publicCache(), (_req, res) => res.json({ years: 10, searchesPerDay: 27000, transactionsPerHour: 20, recommendationsPerDay: 50, annonces: db().annonces.length }));
 
 /* ---------- annonces ---------- */
 const listParam = (v) => (typeof v === 'string' ? v.split(',').map((x) => x.trim()).filter(Boolean) : []);
@@ -173,8 +176,9 @@ function facetsOf(category, list) {
   return out;
 }
 
-app.get('/api/annonces', (req, res) => {
-  const { q, category, wilaya, min, max, withPrice, sort = 'pertinent', page = 1, limit = 12, owner, deal, featured } = req.query;
+app.get('/api/annonces', publicCache(), (req, res) => {
+  const { category, wilaya, min, max, withPrice, sort = 'pertinent', page = 1, limit = 12, owner, deal, featured } = req.query;
+  const q = String(req.query.q || '').slice(0, 100);
   const cats = category ? String(category).split(',').filter(Boolean) : [];
   const subs = listParam(req.query.sub);
   // Profil d'un vendeur : ses annonces vendues restent visibles (marquées « Vendu »).
@@ -208,15 +212,14 @@ app.get('/api/annonces', (req, res) => {
   if (owner) list.sort((a, b) => !!a.sold - !!b.sold);
   const total = list.length;
   const lim = Math.min(Number(limit) || 12, 50);
-  const p = Math.max(Number(page) || 1, 1);
+  const p = Math.min(Math.max(Number(page) || 1, 1), 1000);
   res.json({ total, page: p, pages: Math.max(1, Math.ceil(total / lim)), items: list.slice((p - 1) * lim, p * lim).map(withMeta), facets });
 });
 
 app.get('/api/annonces/:id', (req, res) => {
   const a = db().annonces.find((x) => x.id === Number(req.params.id));
   if (!a) return res.status(404).json({ error: 'Annonce introuvable' });
-  a.views = (a.views || 0) + 1;
-  save();
+  if (countView(req.ip, a.id)) { a.views = (a.views || 0) + 1; save(); }
   const others = db().annonces.filter((x) => isPublic(x) && x.id !== a.id);
   const similar = others.filter((x) => x.category === a.category)
     .sort((x, y) => (x.sub === a.sub ? 0 : 1) - (y.sub === a.sub ? 0 : 1) || y.createdAt.localeCompare(x.createdAt)).slice(0, 6).map(withMeta);
@@ -330,7 +333,7 @@ app.post('/api/annonces/:id/bump', auth(), (req, res) => {
 });
 
 /* ---------- boutique publique d'un vendeur ---------- */
-app.get('/api/vendeurs/:id', (req, res) => {
+app.get('/api/vendeurs/:id', publicCache(), (req, res) => {
   const u = db().users.find((x) => x.id === Number(req.params.id) && !x.blocked);
   if (!u) return res.status(404).json({ error: 'Vendeur introuvable' });
   const items = db().annonces.filter((a) => a.ownerId === u.id && isOnline(a))
@@ -342,8 +345,9 @@ app.get('/api/vendeurs/:id', (req, res) => {
 });
 
 /* ---------- services / agences / faq ---------- */
-app.get('/api/services', (req, res) => {
-  const { q, type, wilaya, sort = 'recent' } = req.query;
+app.get('/api/services', publicCache(), (req, res) => {
+  const { type, wilaya, sort = 'recent' } = req.query;
+  const q = String(req.query.q || '').slice(0, 100);
   let list = db().services.filter(isOnline);
   if (q) list = list.filter((s) => norm(s.title).includes(norm(q)));
   if (type) list = list.filter((s) => s.type === type);
@@ -364,13 +368,13 @@ app.post('/api/services', auth(), limits.uploads, upload.single('image'), (req, 
   }
   res.status(201).json(s);
 });
-app.get('/api/agences', (_req, res) => res.json(db().agences));
-app.get('/api/agences/:id', (req, res) => {
+app.get('/api/agences', publicCache(), (_req, res) => res.json(db().agences));
+app.get('/api/agences/:id', publicCache(), (req, res) => {
   const ag = db().agences.find((x) => x.id === Number(req.params.id));
   if (!ag) return res.status(404).json({ error: 'Agence introuvable' });
   res.json({ ...ag, annonces: db().annonces.filter((a) => a.agenceId === ag.id).map(withMeta) });
 });
-app.get('/api/faq', (_req, res) => res.json(db().faq));
+app.get('/api/faq', publicCache(), (_req, res) => res.json(db().faq));
 
 /* ---------- auth ---------- */
 app.post('/api/auth/register', limits.register, botTrap, (req, res) => {
@@ -775,7 +779,12 @@ if (mode === 'mongodb' && !SERVERLESS) {
   setInterval(() => pruneUploads(referenced()).catch((e) => console.error('Nettoyage images :', e.message)), 24 * 3600 * 1000).unref();
 }
 if (!SERVERLESS) {
-  app.listen(PORT, () => console.log(`API El Medina → http://localhost:${PORT} (stockage : ${mode})`));
+  const server = app.listen(PORT, () => console.log(`API El Medina → http://localhost:${PORT} (stockage : ${mode})`));
+  // Connexions lentes ou gardées ouvertes exprès (attaque « slowloris ») : coupées rapidement.
+  server.headersTimeout = 15000;
+  server.requestTimeout = 30000;
+  server.keepAliveTimeout = 5000;
+  server.maxHeadersCount = 100;
   for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, async () => { await close(); process.exit(0); });
 }
 

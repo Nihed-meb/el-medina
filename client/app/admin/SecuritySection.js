@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { ShieldCheck, ShieldAlert, KeyRound, Smartphone, LogOut, Eye, EyeOff, Copy, Download, Check, Clock, History, LogIn, Lock, UserX, UserCog, Ban } from 'lucide-react';
+import { ShieldCheck, ShieldAlert, KeyRound, Smartphone, LogOut, Eye, EyeOff, Copy, Download, Check, Clock, History, LogIn, Lock, UserX, UserCog, Ban, ShieldHalf, Gauge, Bot, Database, Globe, Timer } from 'lucide-react';
 import { adminApi } from '@/lib/adminApi';
 
 const fmt = (d) => (d ? new Date(d).toLocaleString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—');
@@ -34,6 +34,7 @@ const LOG = {
   user_deleted: [UserX, 'Utilisateur supprimé', 'warn'],
   user_role: [UserCog, 'Rôle modifié', 'warn'],
   user_blocked: [Ban, 'Utilisateur suspendu / réactivé', 'warn'],
+  abuse_block: [ShieldHalf, 'Trafic abusif bloqué (anti-DDoS)', 'bad'],
 };
 
 function PwInput({ id, value, onChange, autoComplete, show }) {
@@ -218,6 +219,31 @@ function TwoFactorCard({ info, reload }) {
   );
 }
 
+/* ---------- anti-DDoS ---------- */
+function ShieldCard({ s }) {
+  const layers = [
+    [Globe, 'Réseau Vercel', 'Les attaques massives sont filtrées automatiquement avant d’atteindre le site.'],
+    [Gauge, 'Limite par adresse', `${s.perMinute} requêtes par minute au maximum ; au-delà ${s.strikes} fois en 10 min, l’adresse est bannie ${s.banMinutes} min.`],
+    [Bot, 'Robots d’attaque', 'Scanners connus et recherches de failles (WordPress, fichiers secrets, PHP…) refusés immédiatement.'],
+    [Database, 'Base de données protégée', 'Pages publiques mises en cache quelques secondes : une rafale de visites ne relit plus la base à chaque fois.'],
+    [Timer, 'Requêtes anormales', 'Adresses trop longues, envois trop lourds et connexions lentes coupés ; vues comptées une fois par visiteur.'],
+  ];
+  return (
+    <div className="card sec-log sec-shield">
+      <div className="sec-card-head">
+        <span className="sec-ic on"><ShieldHalf size={20} /></span>
+        <div>
+          <h2>Protection contre les attaques (DDoS) <span className="sec-pill on">Active</span></h2>
+          <p className="muted">{s.blocked24h ? `${s.blocked24h} blocage${s.blocked24h > 1 ? 's' : ''} de trafic abusif ces dernières 24 h (détail dans le journal ci-dessous).` : 'Aucun trafic abusif détecté ces dernières 24 h.'}</p>
+        </div>
+      </div>
+      <ul className="sec-layers">
+        {layers.map(([Icon, t, d]) => <li key={t}><span className="sec-log-ic"><Icon size={16} /></span><div><b>{t}</b><span className="sec-log-detail">{d}</span></div></li>)}
+      </ul>
+    </div>
+  );
+}
+
 /* ---------- page ---------- */
 export default function SecuritySection() {
   const [info, setInfo] = useState(null);
@@ -257,6 +283,8 @@ export default function SecuritySection() {
           </div>
         </div>
       </div>
+
+      {info.shield && <ShieldCard s={info.shield} />}
 
       <div className="card sec-log">
         <div className="sec-card-head">
