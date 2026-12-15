@@ -1,7 +1,7 @@
 'use client';
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { apiSend, getToken } from '@/lib/api';
 import { isLang, makeT } from '@/lib/i18n';
 
@@ -46,10 +46,14 @@ export function AppProvider({ children, initialLang = 'fr' }) {
     return () => { clearInterval(id); document.removeEventListener('visibilitychange', onFocus); };
   }, [user, refreshInbox]);
 
+  // L'espace admin reste en français, de gauche à droite, quelle que soit la langue du site.
+  const pathname = usePathname();
+  const isAdmin = pathname === '/admin' || pathname?.startsWith('/admin/');
   useEffect(() => {
-    document.documentElement.lang = lang;
-    document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
-  }, [lang]);
+    const l = isAdmin ? 'fr' : lang;
+    document.documentElement.lang = l;
+    document.documentElement.dir = l === 'ar' ? 'rtl' : 'ltr';
+  }, [lang, isAdmin]);
 
   const login = (token, u) => {
     localStorage.setItem('em_token', token);

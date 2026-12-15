@@ -55,6 +55,8 @@ export function middleware(req) {
   // Next lit le nonce dans l'en-tête CSP de la requête et l'ajoute à ses propres scripts.
   const headers = new Headers(req.headers);
   headers.set('x-nonce', nonce);
+  // L'espace admin est en français : toujours écrit de gauche à droite, même si le site est en arabe.
+  headers.set('x-admin', pathname === '/admin' || pathname.startsWith('/admin/') ? '1' : '0');
   headers.set('Content-Security-Policy', policy);
   const res = NextResponse.next({ request: { headers } });
   res.headers.set('Content-Security-Policy', policy);

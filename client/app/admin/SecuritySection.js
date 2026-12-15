@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { ShieldCheck, ShieldAlert, KeyRound, Smartphone, LogOut, Eye, EyeOff, Copy, Download, Check, Clock, History, LogIn, Lock, UserX, UserCog, Ban, ShieldHalf, Gauge, Bot, Database, Globe, Timer, BrainCircuit } from 'lucide-react';
+import { ShieldCheck, ShieldAlert, KeyRound, Smartphone, LogOut, Eye, EyeOff, Copy, Download, Check, Clock, History, LogIn, Lock, UserX, UserCog, Ban, ShieldHalf, ChevronDown, AlertTriangle, CheckCircle2 } from 'lucide-react';
 import { adminApi } from '@/lib/adminApi';
 
 const fmt = (d) => (d ? new Date(d).toLocaleString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—');
@@ -34,7 +34,7 @@ const LOG = {
   user_deleted: [UserX, 'Utilisateur supprimé', 'warn'],
   user_role: [UserCog, 'Rôle modifié', 'warn'],
   user_blocked: [Ban, 'Utilisateur suspendu / réactivé', 'warn'],
-  abuse_block: [ShieldHalf, 'Trafic abusif bloqué (anti-DDoS)', 'bad'],
+  abuse_block: [ShieldHalf, 'Trafic abusif bloqué', 'bad'],
 };
 
 function PwInput({ id, value, onChange, autoComplete, show }) {
@@ -219,28 +219,111 @@ function TwoFactorCard({ info, reload }) {
   );
 }
 
-/* ---------- anti-DDoS ---------- */
-function ShieldCard({ s }) {
-  const layers = [
-    [Globe, 'Réseau Vercel', 'Les attaques massives sont filtrées automatiquement avant d’atteindre le site.'],
-    [Gauge, 'Limite par adresse', `${s.perMinute} requêtes par minute au maximum ; au-delà ${s.strikes} fois en 10 min, l’adresse est bannie ${s.banMinutes} min.`],
-    [Bot, 'Robots d’attaque', 'Scanners connus et recherches de failles (WordPress, fichiers secrets, PHP…) refusés immédiatement.'],
-    [BrainCircuit, 'Robots d’IA', 'Les robots qui copient les sites pour entraîner des IA (GPTBot, ClaudeBot, CCBot, Bytespider…) sont refusés. Un lien piège caché bannit 24 h ceux qui ignorent les règles et leur sert de fausses données.'],
-    [Database, 'Base de données protégée', 'Pages publiques mises en cache quelques secondes : une rafale de visites ne relit plus la base à chaque fois.'],
-    [Timer, 'Requêtes anormales', 'Adresses trop longues, envois trop lourds et connexions lentes coupés ; vues comptées une fois par visiteur.'],
+/* ---------- niveau de sécurité ---------- */
+const DAY = 864e5;
+function checks(info) {
+  const recentPw = info.passwordChangedAt && Date.now() - new Date(info.passwordChangedAt).getTime() < 180 * DAY;
+  const suspicious = info.log.some((e) => ['admin_login_fail', 'admin_lock'].includes(e.type) && Date.now() - new Date(e.at).getTime() < 7 * DAY);
+  return [
+    [info.twoFactor, 'Double authentification activée', 'Activez-la : c’est la protection la plus efficace.', 'sec-2fa'],
+    [!!recentPw, 'Mot de passe changé il y a moins de 6 mois', info.passwordChangedAt ? 'Votre mot de passe a plus de 6 mois : changez-le.' : 'Le mot de passe d’origine n’a jamais été changé.', 'sec-pw'],
+    [info.twoFactor && info.backupLeft >= 3, 'Codes de secours disponibles', info.twoFactor ? `Il ne reste que ${info.backupLeft} code(s) : générez-en de nouveaux.` : 'Disponibles après l’activation de la double authentification.', 'sec-2fa'],
+    [!suspicious, 'Aucune tentative de connexion suspecte (7 jours)', 'Des mots de passe incorrects ont été saisis récemment : vérifiez le journal.', 'sec-journal'],
   ];
+}
+const LEVELS = [['À renforcer', 'bad'], ['À renforcer', 'bad'], ['Moyen', 'warn'], ['Bon', 'ok'], ['Excellent', 'ok']];
+
+function Hero({ info }) {
+  const list = checks(info);
+  const score = list.filter(([ok]) => ok).length;
+  const [label, tone] = LEVELS[score];
+  const go = (id) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   return (
-    <div className="card sec-log sec-shield">
-      <div className="sec-card-head">
-        <span className="sec-ic on"><ShieldHalf size={20} /></span>
+    <div className={`card sec-hero ${tone}`}>
+      <div className="sec-hero-main">
+        <span className="sec-hero-ic">{tone === 'ok' ? <ShieldCheck size={30} /> : <ShieldAlert size={30} />}</span>
         <div>
-          <h2>Protection contre les attaques (DDoS) <span className="sec-pill on">Active</span></h2>
-          <p className="muted">{s.blocked24h ? `${s.blocked24h} blocage${s.blocked24h > 1 ? 's' : ''} de trafic abusif ces dernières 24 h (détail dans le journal ci-dessous).` : 'Aucun trafic abusif détecté ces dernières 24 h.'}</p>
+          <span className="sec-hero-k">Niveau de sécurité du compte</span>
+          <b className="sec-hero-v">{label}</b>
+          <div className="sec-hero-bar" aria-label={`${score} sur ${list.length}`}>{list.map(([ok], i) => <i key={i} className={i < score ? 'on' : ''} />)}</div>
+          <span className="sec-hero-n">{score} / {list.length} recommandations suivies</span>
         </div>
       </div>
-      <ul className="sec-layers">
-        {layers.map(([Icon, t, d]) => <li key={t}><span className="sec-log-ic"><Icon size={16} /></span><div><b>{t}</b><span className="sec-log-detail">{d}</span></div></li>)}
+      <ul className="sec-checks">
+        {list.map(([ok, t, fix, target]) => (
+          <li key={t} className={ok ? 'ok' : 'todo'}>
+            {ok ? <CheckCircle2 size={18} /> : <AlertTriangle size={18} />}
+            <div><b>{t}</b>{!ok && <button type="button" onClick={() => go(target)}>{fix}</button>}</div>
+          </li>
+        ))}
       </ul>
+    </div>
+  );
+}
+
+/* ---------- journal ---------- */
+const FILTERS = [
+  ['all', 'Tout', () => true],
+  ['login', 'Connexions', (e) => ['admin_login', 'admin_login_fail', 'admin_lock', 'user_lock', 'backup_code_used'].includes(e.type)],
+  ['alert', 'Alertes', (e) => ['warn', 'bad'].includes(LOG[e.type]?.[2])],
+  ['account', 'Mon compte', (e) => ['password_change', '2fa_on', '2fa_off', 'backup_codes_new', 'sessions_revoked'].includes(e.type)],
+  ['users', 'Utilisateurs', (e) => ['user_deleted', 'user_role', 'user_blocked'].includes(e.type)],
+];
+const dayLabel = (d) => {
+  const t = new Date(d); t.setHours(0, 0, 0, 0);
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const diff = Math.round((today - t) / DAY);
+  if (diff === 0) return 'Aujourd’hui';
+  if (diff === 1) return 'Hier';
+  return t.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+};
+const hour = (d) => new Date(d).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+
+function Journal({ log }) {
+  const [filter, setFilter] = useState('all');
+  const [max, setMax] = useState(12);
+  const fn = FILTERS.find(([k]) => k === filter)[2];
+  const items = log.filter(fn);
+  const shown = items.slice(0, max);
+  let lastDay = '';
+  return (
+    <div className="card sec-log" id="sec-journal">
+      <div className="sec-card-head">
+        <span className="sec-ic"><History size={20} /></span>
+        <div><h2>Journal de sécurité</h2><p className="muted">Connexions, tentatives refusées et actions sensibles.</p></div>
+      </div>
+      <div className="sec-filters" role="tablist">
+        {FILTERS.map(([k, t, f]) => (
+          <button key={k} type="button" role="tab" aria-selected={filter === k} className={filter === k ? 'on' : ''} onClick={() => { setFilter(k); setMax(12); }}>
+            {t} <span>{log.filter(f).length}</span>
+          </button>
+        ))}
+      </div>
+      {items.length === 0 ? <p className="muted sec-empty">Aucun événement dans cette catégorie.</p> : (
+        <ul>
+          {shown.map((e) => {
+            const [Icon, label, tone] = LOG[e.type] || [History, e.type, ''];
+            const day = dayLabel(e.at);
+            const head = day !== lastDay ? (lastDay = day) : null;
+            return (
+              <li key={e.id} className={`${tone}${head ? ' first' : ''}`} data-day={head || undefined}>
+                <span className="sec-log-ic"><Icon size={16} /></span>
+                <div className="sec-log-body">
+                  <b>{label}</b>{e.username && <span className="muted"> · @{e.username}</span>}
+                  {e.detail && <span className="sec-log-detail">{e.detail}</span>}
+                  <span className="sec-log-meta"><span>{e.device}</span>{e.ip && <bdi dir="ltr">{e.ip}</bdi>}</span>
+                </div>
+                <time className="sec-log-time" dateTime={e.at}>{hour(e.at)}</time>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {items.length > max && (
+        <button type="button" className="btn btn-outline sec-more" onClick={() => setMax((m) => m + 20)}>
+          <ChevronDown size={16} /> Afficher plus ({items.length - max} restants)
+        </button>
+      )}
     </div>
   );
 }
@@ -260,20 +343,22 @@ export default function SecuritySection() {
   };
 
   return (
-    <>
+    <div className="sec-page">
       <div className="admin-head"><div><h1>Sécurité</h1><p className="sub" style={{ marginBottom: 0 }}>Protégez l’accès à l’espace administrateur</p></div></div>
 
+      <Hero info={info} />
+
       <div className="sec-status">
-        <div className={info.twoFactor ? 'good' : 'risk'}><Smartphone size={18} /><span>Double authentification<b>{info.twoFactor ? 'Activée' : 'À activer'}</b></span></div>
         <div><LogIn size={18} /><span>Dernière connexion<b>{fmt(info.lastAdminLogin)}</b></span></div>
         <div><KeyRound size={18} /><span>Mot de passe modifié<b>{info.passwordChangedAt ? fmt(info.passwordChangedAt) : 'Jamais'}</b></span></div>
-        <div><Clock size={18} /><span>Déconnexion automatique<b>{info.idleMinutes} min d’inactivité</b></span></div>
+        <div><Clock size={18} /><span>Déconnexion automatique<b>Après {info.idleMinutes} min d’inactivité</b></span></div>
+        <div><ShieldHalf size={18} /><span>Codes de secours<b>{info.twoFactor ? `${info.backupLeft} restant${info.backupLeft > 1 ? 's' : ''}` : '—'}</b></span></div>
       </div>
 
       <div className="sec-grid">
-        <PasswordCard onDone={reload} />
+        <div id="sec-pw"><PasswordCard onDone={reload} /></div>
         <div className="sec-col">
-          <TwoFactorCard info={info} reload={reload} />
+          <div id="sec-2fa"><TwoFactorCard info={info} reload={reload} /></div>
           <div className="card form-card sec-card">
             <div className="sec-card-head">
               <span className="sec-ic"><LogOut size={20} /></span>
@@ -285,28 +370,7 @@ export default function SecuritySection() {
         </div>
       </div>
 
-      {info.shield && <ShieldCard s={info.shield} />}
-
-      <div className="card sec-log">
-        <div className="sec-card-head">
-          <span className="sec-ic"><History size={20} /></span>
-          <div><h2>Journal de sécurité</h2><p className="muted">Connexions, tentatives refusées et actions sensibles (80 dernières).</p></div>
-        </div>
-        {info.log.length === 0 ? <p className="muted">Aucun événement pour l’instant.</p> : (
-          <ul>
-            {info.log.map((e) => {
-              const [Icon, label, tone] = LOG[e.type] || [History, e.type, ''];
-              return (
-                <li key={e.id} className={tone}>
-                  <span className="sec-log-ic"><Icon size={16} /></span>
-                  <div><b>{label}</b>{e.username && <span className="muted"> · @{e.username}</span>}{e.detail && <span className="sec-log-detail">{e.detail}</span>}</div>
-                  <div className="sec-log-meta"><span>{fmt(e.at)}</span><span>{e.device}{e.ip ? ` · ${e.ip}` : ''}</span></div>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </div>
-    </>
+      <Journal log={info.log} />
+    </div>
   );
 }

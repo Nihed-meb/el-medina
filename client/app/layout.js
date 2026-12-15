@@ -1,3 +1,4 @@
+import { headers } from 'next/headers';
 import './globals.css';
 import { AppProvider } from '@/components/AppProvider';
 import Header from '@/components/Header';
@@ -41,7 +42,9 @@ const SITE_LD = {
 };
 
 export default async function RootLayout({ children }) {
-  const lang = await getLang();
+  // Espace admin : uniquement en français, de gauche à droite (la langue choisie sur le site ne s'y applique pas).
+  const admin = (await headers()).get('x-admin') === '1';
+  const lang = admin ? 'fr' : await getLang();
   return (
     // suppressHydrationWarning : certaines extensions de navigateur (ex. bbai-tooltip-injected)
     // ajoutent des attributs sur <html>/<body> avant React. Ne concerne que les attributs de ces deux balises.
