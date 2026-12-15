@@ -1,5 +1,7 @@
 'use client';
 
+import { TRAP_PATH } from '@/lib/aibots';
+
 import Link from 'next/link';
 import { useState } from 'react';
 import { usePathname } from 'next/navigation';
@@ -32,6 +34,8 @@ export default function Footer() {
 
   return (
     <footer className="footer">
+      {/* Fausse piste pour robots : invisible, hors navigation clavier et lecteurs d'écran, interdite dans robots.txt. */}
+      <a href={`${TRAP_PATH}?format=json`} rel="nofollow noindex" tabIndex={-1} aria-hidden="true" className="hp-field">Export</a>
       <div className="container">
         <div className="top">
           <div>

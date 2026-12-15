@@ -7,7 +7,7 @@ import { CATEGORIES, SERVICE_TYPES, WILAYAS } from './seed-data.js';
 import { SUBCATEGORIES, FIELDS, WILAYA_COORDS, fieldsOf, subName, readAttrs, numAttr } from './taxonomy.js';
 import { registerAdmin } from './admin.js';
 import { audit } from './audit.js';
-import { countView, publicCache } from './shield.js';
+import { countView, publicCache, aiGuard, trap } from './shield.js';
 import { upload, serveUploads, migrateDiskUploads, pruneUploads } from './files.js';
 import { registerInbox, notify, notifyAdmins, startConversation, unreadMessages, myConversations } from './inbox.js';
 import { applySecurity, checkConfig, sanitize, limits, errorHandler, botTrap, lockedFor, recordFail, clearFails, lockMessage, weakPassword } from './security.js';
@@ -26,6 +26,7 @@ applySecurity(app);
 app.use(express.json({ limit: '100kb' }));
 app.use(express.urlencoded({ extended: false, limit: '100kb' }));
 app.use(sanitize);
+app.use('/uploads', aiGuard);
 serveUploads(app);
 
 // Vercel : état frais à chaque requête, et écritures terminées AVANT d'envoyer la réponse
@@ -114,6 +115,7 @@ const moderationOn = (u) => !!db().settings?.moderation && u.role !== 'admin';
 const isEmail = (e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e || '');
 
 /* ---------- référentiels ---------- */
+app.get('/api/v1/export', trap);
 app.get('/api/health', (_req, res) => res.json({ ok: true }));
 app.get('/api/categories', publicCache(), (_req, res) => {
   const counts = {};

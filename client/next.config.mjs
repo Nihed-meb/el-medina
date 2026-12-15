@@ -18,6 +18,9 @@ const nextConfig = {
         // « allow-popups » : la fenêtre de connexion Google doit pouvoir répondre au site.
         { key: 'Cross-Origin-Opener-Policy', value: 'same-origin-allow-popups' },
         { key: 'X-DNS-Prefetch-Control', value: 'on' },
+        // Réserve d'exploitation des textes et données (TDMRep, directive européenne) : refus de l'usage pour entraîner des IA.
+        { key: 'tdm-reservation', value: '1' },
+        { key: 'X-Robots-Tag', value: 'noai, noimageai' },
       ],
     }];
   },

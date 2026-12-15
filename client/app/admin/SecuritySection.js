@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { ShieldCheck, ShieldAlert, KeyRound, Smartphone, LogOut, Eye, EyeOff, Copy, Download, Check, Clock, History, LogIn, Lock, UserX, UserCog, Ban, ShieldHalf, Gauge, Bot, Database, Globe, Timer } from 'lucide-react';
+import { ShieldCheck, ShieldAlert, KeyRound, Smartphone, LogOut, Eye, EyeOff, Copy, Download, Check, Clock, History, LogIn, Lock, UserX, UserCog, Ban, ShieldHalf, Gauge, Bot, Database, Globe, Timer, BrainCircuit } from 'lucide-react';
 import { adminApi } from '@/lib/adminApi';
 
 const fmt = (d) => (d ? new Date(d).toLocaleString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—');
@@ -225,6 +225,7 @@ function ShieldCard({ s }) {
     [Globe, 'Réseau Vercel', 'Les attaques massives sont filtrées automatiquement avant d’atteindre le site.'],
     [Gauge, 'Limite par adresse', `${s.perMinute} requêtes par minute au maximum ; au-delà ${s.strikes} fois en 10 min, l’adresse est bannie ${s.banMinutes} min.`],
     [Bot, 'Robots d’attaque', 'Scanners connus et recherches de failles (WordPress, fichiers secrets, PHP…) refusés immédiatement.'],
+    [BrainCircuit, 'Robots d’IA', 'Les robots qui copient les sites pour entraîner des IA (GPTBot, ClaudeBot, CCBot, Bytespider…) sont refusés. Un lien piège caché bannit 24 h ceux qui ignorent les règles et leur sert de fausses données.'],
     [Database, 'Base de données protégée', 'Pages publiques mises en cache quelques secondes : une rafale de visites ne relit plus la base à chaque fois.'],
     [Timer, 'Requêtes anormales', 'Adresses trop longues, envois trop lourds et connexions lentes coupés ; vues comptées une fois par visiteur.'],
   ];

@@ -18,6 +18,11 @@ const LOOPBACK = /^(::1|127\.0\.0\.1|::ffff:127\.0\.0\.1)$/;
 // Scanners et outils d'attaque automatisés : aucune raison légitime de les servir.
 const BAD_AGENTS = /sqlmap|nikto|nmap|masscan|zgrab|acunetix|nessus|openvas|wpscan|dirbuster|gobuster|ffuf|nuclei|hydra|havij|jaeles|whatweb|metasploit|loic|hoic|slowloris|goldeneye|hulk\b/i;
 
+// Robots d'entraînement d'IA (même liste que client/lib/aibots.js).
+const AI_TRAINERS = /GPTBot|ClaudeBot|anthropic-ai|Claude-Web|CCBot|Google-Extended|GoogleOther|Applebot-Extended|Bytespider|meta-externalagent|Meta-ExternalFetcher|FacebookBot|cohere-ai|cohere-training-data-crawler|Diffbot|omgili|ImagesiftBot|Timpibot|PanguBot|Kangaroo Bot|Scrapy|img2dataset|AI2Bot|YouBot|DuckAssistBot|iaskspider|ICC-Crawler|Webzio-Extended|VelenPublicWebCrawler|Sidetrade indexer bot|FriendlyCrawler|Amazonbot|NovaAct|Brightbot|SemrushBot-OCOB|Crawlspace|QualifiedBot/i;
+// Moteurs de recherche qui respectent robots.txt : jamais bannis par le piège.
+const SEARCH_ENGINES = /Googlebot|bingbot|DuckDuckBot|YandexBot|Baiduspider|Applebot(?!-Extended)|Qwantbot/i;
+
 const hits = new Map();    // ip -> { start, count }
 const strikes = new Map(); // ip -> [horodatages des dépassements]
 const banned = new Map();  // ip -> fin du bannissement
@@ -69,9 +74,23 @@ function reject(res, status, error, retry) {
 
 export function shield(req, res, next) {
   const ip = req.ip || '';
-  // Rendus serveur de Next (même machine) : jamais limités.
-  if (LOOPBACK.test(ip)) return next();
+  const local = LOOPBACK.test(ip);
+  const ua = String(req.headers['user-agent'] || '');
   const now = Date.now();
+
+  // Identité du client vérifiée en premier (même relayée par le site), sans jamais bannir le serveur du site.
+  if (AI_TRAINERS.test(ua)) {
+    stats.agents++;
+    if (!local) logAbuse(req, ip, `Robot d’IA bloqué (${ua.match(AI_TRAINERS)[0]})`);
+    return reject(res, 403, 'Accès refusé aux robots d’IA');
+  }
+  if (BAD_AGENTS.test(ua)) {
+    stats.agents++;
+    if (!local) { banned.set(ip, now + BAN_MS); logAbuse(req, ip, 'Outil d’attaque automatisé détecté et bloqué'); }
+    return reject(res, 403, 'Accès refusé');
+  }
+  // Rendus serveur de Next (même machine) : jamais limités.
+  if (local) return next();
 
   const until = banned.get(ip);
   if (until && until > now) {
@@ -79,12 +98,6 @@ export function shield(req, res, next) {
     return reject(res, 429, 'Trop de requêtes depuis votre connexion. Réessayez dans quelques minutes.', Math.ceil((until - now) / 1000));
   }
 
-  if (BAD_AGENTS.test(String(req.headers['user-agent'] || ''))) {
-    stats.agents++;
-    banned.set(ip, now + BAN_MS);
-    logAbuse(req, ip, 'Outil d’attaque automatisé détecté et bloqué');
-    return reject(res, 403, 'Accès refusé');
-  }
   if (req.originalUrl.length > MAX_URL) return reject(res, 414, 'Adresse trop longue');
 
   let h = hits.get(ip);
@@ -147,3 +160,36 @@ export const shieldStats = () => ({
   perMinute: PER_MINUTE, banMinutes: BAN_MS / MIN, strikes: STRIKES_TO_BAN, globalPerSecond: GLOBAL_PER_SECOND,
   instance: { ...stats, activeBans: [...banned.values()].filter((t) => t > Date.now()).length },
 });
+
+/** Photos : les robots d'IA (collecte d'images) n'y ont pas accès. */
+export function aiGuard(req, res, next) {
+  if (AI_TRAINERS.test(String(req.headers['user-agent'] || ''))) return reject(res, 403, 'Accès refusé aux robots d’IA');
+  next();
+}
+
+/**
+ * Piège (fausse piste) : adresse cachée dans les pages et interdite dans robots.txt.
+ * Un visiteur humain ne la voit jamais ; un robot qui la suit ignore les règles du site :
+ * il est banni 24 h et reçoit des données sans valeur pour fausser ce qu'il collecte.
+ */
+export function trap(req, res) {
+  const ip = req.ip || '';
+  const ua = String(req.headers['user-agent'] || '');
+  if (!LOOPBACK.test(ip) && !SEARCH_ENGINES.test(ua)) {
+    banned.set(ip, Date.now() + 24 * 60 * MIN);
+    stats.banned++;
+    logAbuse(req, ip, 'Robot pris au piège (lien caché interdit aux robots) : banni 24 h');
+  }
+  const rnd = (n) => Math.floor(Math.random() * n);
+  const items = Array.from({ length: 25 }, (_, i) => ({
+    ref: `EM-${(100000 + rnd(899999)).toString(36).toUpperCase()}`,
+    title: ['Annonce archivée', 'Lot expiré', 'Entrée de test', 'Référence retirée'][i % 4],
+    price: 0,
+    currency: 'DZD',
+    phone: '+213 000 00 00 00',
+    status: 'archived',
+  }));
+  res.set('Cache-Control', 'no-store');
+  res.set('X-Robots-Tag', 'noindex, nofollow');
+  res.json({ format: 'json', version: 1, generatedAt: new Date().toISOString(), total: items.length, items });
+}

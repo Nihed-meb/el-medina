@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { AI_TRAINERS_RE } from '@/lib/aibots';
 
 const DEV = process.env.NODE_ENV !== 'production';
 
@@ -33,7 +34,10 @@ const BAD_AGENTS = /sqlmap|nikto|nmap|masscan|zgrab|acunetix|nessus|openvas|wpsc
 
 export function middleware(req) {
   const { pathname, search } = req.nextUrl;
-  if (PROBE.test(pathname) || BAD_AGENTS.test(req.headers.get('user-agent') || '') || req.url.length > 2048) {
+  const ua = req.headers.get('user-agent') || '';
+  // Robots d'IA qui copient les sites : refusés même s'ils ignorent robots.txt.
+  if (AI_TRAINERS_RE.test(ua)) return new NextResponse('Accès refusé aux robots d’IA.', { status: 403, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+  if (PROBE.test(pathname) || BAD_AGENTS.test(ua) || req.url.length > 2048) {
     return new NextResponse(null, { status: PROBE.test(pathname) ? 404 : 403, headers: { 'Cache-Control': 'public, max-age=3600, s-maxage=86400' } });
   }
 
