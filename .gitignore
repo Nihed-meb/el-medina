@@ -7,3 +7,6 @@ server/uploads/*
 !server/uploads/.gitkeep
 .env*
 !.env.example
+
+# Paquets générés pour Hostinger (recréés avec git archive)
+hostinger/*.zip
