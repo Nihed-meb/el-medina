@@ -2,7 +2,7 @@ import './env.js';
 import express from 'express';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
-import { db, save, nextId, init, close, refresh, flush } from './db.js';
+import { db, save, nextId, init, close, refresh, flush, storage } from './db.js';
 import { CATEGORIES, SERVICE_TYPES, WILAYAS } from './seed-data.js';
 import { SUBCATEGORIES, FIELDS, WILAYA_COORDS, fieldsOf, subName, readAttrs, numAttr } from './taxonomy.js';
 import { registerAdmin } from './admin.js';
@@ -22,6 +22,9 @@ const app = express();
 const TRUST = process.env.TRUST_PROXY;
 app.set('trust proxy', TRUST ? (TRUST === 'true' ? true : /^\d+$/.test(TRUST) ? Number(TRUST) : TRUST) : 'loopback');
 const SERVERLESS = !!process.env.VERCEL;
+// Base partagée avec d'autres serveurs (Vercel + Hostinger pendant une migration, plusieurs processus…) :
+// DB_SYNC=request relit l'état à chaque requête, comme sur Vercel. Sinon un serveur unique garde tout en mémoire.
+const SYNC_EACH_REQUEST = SERVERLESS || process.env.DB_SYNC === 'request';
 applySecurity(app);
 app.use(express.json({ limit: '100kb' }));
 app.use(express.urlencoded({ extended: false, limit: '100kb' }));
@@ -29,9 +32,9 @@ app.use(sanitize);
 app.use('/uploads', aiGuard);
 serveUploads(app);
 
-// Vercel : état frais à chaque requête, et écritures terminées AVANT d'envoyer la réponse
+// Vercel (ou DB_SYNC=request) : état frais à chaque requête, et écritures terminées AVANT d'envoyer la réponse
 // (la fonction peut être gelée juste après).
-if (SERVERLESS) {
+if (SYNC_EACH_REQUEST) {
   app.use('/api', async (req, res, next) => {
     try {
       // Lecture publique anonyme : état de moins de 3 s réutilisé. Écritures, comptes connectés et admin : état frais.
@@ -116,7 +119,8 @@ const isEmail = (e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e || '');
 
 /* ---------- référentiels ---------- */
 app.get('/api/v1/export', trap);
-app.get('/api/health', (_req, res) => res.json({ ok: true }));
+// « ip » : adresse vue par l'API (permet de vérifier le réglage TRUST_PROXY derrière l'hébergeur).
+app.get('/api/health', (req, res) => res.json({ ok: true, ip: req.ip, storage: storage() }));
 app.get('/api/categories', publicCache(), (_req, res) => {
   const counts = {};
   db().annonces.filter(isOnline).forEach((a) => (counts[a.category] = (counts[a.category] || 0) + 1));
