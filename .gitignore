@@ -10,3 +10,4 @@ server/uploads/*
 
 # Paquets générés pour Hostinger (recréés avec git archive)
 hostinger/*.zip
+hostinger/El-Medina-pour-developpeur/
